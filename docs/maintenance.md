@@ -28,13 +28,13 @@ retained as artifacts for 90 days, including failed builds.
 
 ## Compiler caching
 
-CI keeps a separate compressed 2 GiB cache for each target, Alpine branch and
-build flavor. Keys deliberately exclude commit and PR identifiers, allowing
+CI keeps a separate compressed 2 GiB cache for each target, Alpine branch,
+build flavor and SDL profile. An X11 job without its own snapshot restores the
+matching headless cache when available. Cache keys exclude commit and PR identifiers, allowing
 PRs to restore snapshots warmed on `master`. GitHub's cache access rules still
 apply: a PR's saved cache is available to that PR's reruns, not to other PRs or
 `master`. Master release builds restore master caches. Parallel snapshots are
-not merged, and the first build with a new key starts cold. This is GitHub
-Actions cache storage, not a remote ccache service.
+saved separately in GitHub Actions cache storage.
 
 `CCACHE_DIR=$GITHUB_WORKSPACE/.cache/ccache` names the same bind-mounted directory
 on Ubuntu and inside Alpine. The chroot entry script explicitly preserves

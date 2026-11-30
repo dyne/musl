@@ -221,16 +221,17 @@ The downloader still supports `git+https://REPOSITORY.git#FULL_40_HEX_COMMIT:PAT
 for explicitly selected Git inputs, with bounded retries, timeouts and SHA-256
 checks. Git and timeout are required when downloading such inputs.
 
-CI's compressed 2 GiB ccache snapshots are keyed by target, Alpine branch and
-build flavor, with a stable v2 prefix and no commit/PR identifier. PRs can restore
+CI's compressed 2 GiB ccache snapshots are keyed by target, Alpine branch,
+build flavor and SDL profile. Static X11 jobs can seed their cache from the
+matching headless build. PRs can restore
 master caches; GitHub isolates PR-written caches to that PR, so they cannot warm
 master or other PRs. Master release builds restore master caches. Snapshots are
 not merged across jobs. No external remote cache service is configured.
 `CCACHE_DIR` is the same workspace `.cache/ccache` path inside/outside Alpine;
 CCACHE_* is explicitly whitelisted and compiler_check is content. CI verifies
 the chroot settings, requires real C/C++ hits from scripts/check-ccache.sh, saves
-stats, then repairs runner ownership before cache upload. The first v2 build is
-cold. See maintenance for local commands and cache limitations.
+stats, then repairs runner ownership before cache upload. See maintenance for
+local commands and cache limitations.
 
 ## CMake and package checks
 

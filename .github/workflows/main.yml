@@ -72,7 +72,8 @@ jobs:
           mkdir -p "$CCACHE_DIR"
       - uses: hendrikmuhs/ccache-action@v1.2
         with:
-          key: v2-${{ runner.os }}-${{ env.ALPINE_BRANCH }}-${{ env.BUILD_FLAVOR }}-${{ matrix.target }}${{ matrix.profile == 'static-x11' && '-static-x11' || '' }}
+          key: ${{ matrix.profile == 'static-x11' && 'static-x11-' || '' }}v2-${{ runner.os }}-${{ env.ALPINE_BRANCH }}-${{ env.BUILD_FLAVOR }}-${{ matrix.target }}
+          restore-keys: ${{ matrix.profile == 'static-x11' && format('v2-{0}-{1}-{2}-{3}', runner.os, env.ALPINE_BRANCH, env.BUILD_FLAVOR, matrix.target) || '' }}
           max-size: 2G
       - name: Build pinned Alpine chroot
         run: sudo make chroot ALPINE_BRANCH="$ALPINE_BRANCH"
