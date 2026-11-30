@@ -1,0 +1,37 @@
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -1834,6 +1834,12 @@
+   endif()
+ 
+   if(SDL_VIDEO)
++    if(LINUX)
++      sdl_sources("${SDL3_SOURCE_DIR}/src/video/fbdev/SDL_fbdevvideo.c")
++      sdl_compile_definitions(PRIVATE SDL_VIDEO_DRIVER_FBDEV=1)
++      set(HAVE_SDL_VIDEO TRUE)
++    endif()
++
+     # Need to check for Raspberry PI first and add platform specific compiler flags, otherwise the test for GLES fails!
+     CheckRPI()
+     # Need to check for ROCKCHIP platform and get rid of "Can't window GBM/EGL surfaces on window creation."
+--- a/src/video/SDL_video.c
++++ b/src/video/SDL_video.c
+@@ -145,6 +145,9 @@
+ #endif
+ #ifdef SDL_VIDEO_DRIVER_QNX
+     &QNX_bootstrap,
++#endif
++#ifdef SDL_VIDEO_DRIVER_FBDEV
++    &FBDEV_bootstrap,
+ #endif
+ #ifdef SDL_VIDEO_DRIVER_OFFSCREEN
+     &OFFSCREEN_bootstrap,
+--- a/src/video/SDL_sysvideo.h
++++ b/src/video/SDL_sysvideo.h
+@@ -537,6 +537,7 @@
+ extern VideoBootStrap NGAGE_bootstrap;
+ extern VideoBootStrap RPI_bootstrap;
+ extern VideoBootStrap KMSDRM_bootstrap;
++extern VideoBootStrap FBDEV_bootstrap;
+ extern VideoBootStrap DUMMY_bootstrap;
+ extern VideoBootStrap DUMMY_evdev_bootstrap;
+ extern VideoBootStrap Wayland_preferred_bootstrap;

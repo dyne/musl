@@ -54,6 +54,10 @@ maintainer at https://tiswww.case.edu/php/chet/gpgkey.asc, fingerprint
 
 ## SDL 3.4.18
 
+`fbdev.patch` registers the SDK's Linux framebuffer backend from
+`libs/sdl-fbdev/SDL_fbdevvideo.c` in both profiles. Recheck SDL's internal
+video callbacks and the framebuffer smoke test when updating SDL.
+
 `static-x11.patch` makes SDL export the SDK's `DyneX11::` targets for static
 X11 linkage. The X11 profile applies it before configuring SDL. The targets
 use the installed prefix and include the transitive XCB and Xau dependencies.

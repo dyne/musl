@@ -177,6 +177,7 @@ class LibraryBuilds(Workspace):
         shutil.copytree(ROOT / "libs/execinfo", self.work / "libs/execinfo")
         shutil.copytree(ROOT / "libs/patches", self.work / "libs/patches")
         shutil.copytree(ROOT / "libs/cmake", self.work / "libs/cmake")
+        shutil.copytree(ROOT / "libs/sdl-fbdev", self.work / "libs/sdl-fbdev")
         query = self.work / "fixture.mk"
         query.write_text('fixture-inputs:\n\t@printf "%s\\n" "$(LIBSSL)" "$(CURL).tar.xz" "$(PACKAGES)" "$(ARCHIVES)"\n')
         archives = set()
@@ -214,6 +215,7 @@ class LibraryBuilds(Workspace):
         recipe += '\n$(B)/$(ZMQ)/.patched:\n\t@touch "$@"\n'
         recipe += '\n$(B)/$(HARFBUZZ)/.patched:\n\t@touch "$@"\n'
         recipe += '\n$(B)/$(READLINE)/.patched:\n\t@touch "$@"\n'
+        recipe += '\n$(B)/$(SDL)/.fbdev-patched:\n\t@touch "$@"\n'
         recipe += '\n$(B)/$(RSVG)/.patched:\n\t@touch "$@"\n'
         recipe += '\n$(RUST_STAMP):\n\t@mkdir -p "$(RUST_DIR)"\n\t@touch "$@"\n'
         recipe += '\n$(LIBMAGIC_DIR)/host/magic/magic.mgc:\n\t@mkdir -p "$(dir $@)"\n\t@touch "$@"\n'

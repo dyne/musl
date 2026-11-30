@@ -2,9 +2,10 @@
 
 The SDK includes static SDL **3.4.18**, SDL_image **3.4.8**, SDL_ttf **3.2.2**,
 FreeType **2.15.0** and HarfBuzz **15.0.0**, for all four target architectures.
-The default headless profile supports software rendering and image/text
-processing without a display server. The opt-in `static-x11` profile adds
-visible windows and keyboard and mouse input through an X11 server. Both
+The default headless profile supports offscreen rendering, direct Linux
+framebuffer output and image/text processing without a display server. The
+opt-in `static-x11` profile adds visible windows and keyboard and mouse input
+through an X11 server. Both
 profiles use software rendering and omit Wayland, OpenGL, Vulkan and hardware audio.
 Dummy/offscreen video and dummy/disk audio drivers are included. SDL_mixer and
 SDL_net are not included.
@@ -44,6 +45,21 @@ a window, the application needs access to an X server such as X.Org, XWayland or
 Xvfb. Select SDL's `software` renderer and use `SDL_VIDEODRIVER=x11` to require
 X11. When distributing the application with the bundled locale files, set
 `XLOCALEDIR` to the deployed `share/X11/locale` directory.
+
+## Direct framebuffer output
+
+Both profiles include the `fbdev` driver. Select it explicitly on a dedicated
+Linux console with write access to `/dev/fb0`.
+
+```sh
+SDL_VIDEO_DRIVER=fbdev ./my_app
+```
+
+Use `SDL_CreateRenderer(window, "software")` or an SDL window surface. The
+driver exposes one fullscreen window in the device's current packed true-color
+mode. It supports standard 16-, 24- and 32-bit RGB layouts and uses the Linux
+framebuffer API directly. Applications handle console input and terminal
+ownership separately.
 
 ## CMake consumers
 
@@ -102,7 +118,10 @@ and checks static-PIE ELF files for every target. Native x86_64 runs offscreen
 software rendering, PNG/JPEG round trips, font rasterization and Arabic
 lam–alef ligature shaping. A tiny original geometric font is generated with
 Python's standard library; tests need no host fonts, display server or network.
-Foreign runtime validation requires target hardware or emulation.
+Foreign runtime validation requires target hardware or emulation. The
+`sdl-fbdev` smoke executable checks that SDL exposes the driver. Run
+`sdl-fbdev --draw` on a dedicated framebuffer console or VM to verify frame
+presentation and clipped updates by reading back the framebuffer.
 
 Build the X11 SDK with `make prepare SDL_PROFILE=static-x11`. X.Org versions
 are pinned in `libs/x11.mk`. Release CI extracts and moves each X11 archive,

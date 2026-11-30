@@ -153,7 +153,8 @@ Avena's C++17/thread/atomic and OpenSSL-compatible TLS dependencies are already
 bundled; see `docs/avena.md`. Its tests need host OpenSSL (set
 AVENA_OPENSSL_EXECUTABLE explicitly), not the target LibreSSL CLI.
 SDL 3.4.18, SDL_image 3.4.8, SDL_ttf 3.2.2, FreeType 2.15.0 and HarfBuzz 15.0.0
-provide the default headless/offscreen software-rendering profile in `docs/sdl3.md`.
+provide the default software-rendering profile in `docs/sdl3.md`, with
+offscreen rendering and explicit `SDL_VIDEO_DRIVER=fbdev` for `/dev/fb0`.
 `SDL_PROFILE=static-x11` adds X11 windows and input through bundled static X.Org
 libraries with locale data in `share/X11/locale`. Both profiles use software rendering.
 Image codecs are built in;
