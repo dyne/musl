@@ -120,9 +120,16 @@ Foreign runtime validation requires target hardware or emulation. The
 `sdl-fbdev --draw` on a dedicated framebuffer console or VM to verify frame
 presentation and clipped updates by reading back the framebuffer.
 
-Build the standard SDK with `make prepare`. For a local build that omits X11,
-use `make prepare SDL_PROFILE=headless`. X.Org versions are pinned in
-`libs/x11.mk`. Release CI extracts and moves each SDK archive,
+Set `SDL_PROFILE` when building the SDK from source.
+
+| Setting | SDL3 video drivers |
+| --- | --- |
+| `make prepare` or `make prepare SDL_PROFILE=static-x11` | X11, Linux framebuffer, offscreen, dummy |
+| `make prepare SDL_PROFILE=headless` | Linux framebuffer, offscreen, dummy |
+
+Release builds use `static-x11` and publish one standard archive per
+architecture. X.Org versions are pinned in `libs/x11.mk`.
+Release CI extracts and moves each SDK archive,
 links consumers using both metadata formats, then checks their ELF architecture
 and absence of an interpreter and shared-library dependencies. On x86_64 it
 also runs both programs under Xvfb, reads back a presented pixel from the X11
