@@ -341,7 +341,7 @@ class LibraryBuilds(Workspace):
         self.make("libs")
         marker = self.target / "obsolete.h"
         marker.touch()
-        patch = next((self.work / "libs/patches").glob("*/*.patch"))
+        patch = next((self.work / "libs/patches").glob("zeromq-*/*.patch"))
         patch.write_text(patch.read_text() + "\n")
         self.make("libs")
         self.assertFalse(marker.exists())
