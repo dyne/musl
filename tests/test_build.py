@@ -141,17 +141,17 @@ class Downloads(Workspace):
         gcc_archive = next(name for name in names if name.startswith("gcc-"))
         self.ok(run("make", "-C", "gcc-musl", "sources/config.sub", "sources/" + gcc_archive,
                     "SOURCES_URL=" + base + "/missing", cwd=self.work))
+        self.ok(run("make", "-C", "libs", "fetch", "SDL_PROFILE=headless",
+                    "RUST_HOST=x86_64-unknown-linux-musl", cwd=self.work))
+        x11_names = [name for name, url in pins.items() if url.startswith("https://xorg.freedesktop.org/")]
+        self.assertTrue(x11_names)
+        self.assertTrue(all("/upstream/" + name not in self.requests for name in x11_names))
         fetches = [("-C", "gcc-musl", "fetch-sources")]
         fetches += [("-C", "libs", "fetch", "ARCH=" + arch, "RUST_HOST=x86_64-unknown-linux-musl")
                     for arch in ("x86_64-linux-musl", "arm-linux-musleabihf", "riscv64-linux-musl", "aarch64-linux-musl")]
         fetches.append(("-C", "libs", "fetch", "ARCH=x86_64-linux-musl", "RUST_HOST=x86_64-unknown-linux-gnu"))
         for args in fetches:
             self.ok(run("make", *args, "SOURCES_URL=" + base + "/missing", cwd=self.work))
-        x11_names = [name for name, url in pins.items() if url.startswith("https://xorg.freedesktop.org/")]
-        self.assertTrue(x11_names)
-        self.assertTrue(all("/upstream/" + name not in self.requests for name in x11_names))
-        fetches.append(("-C", "libs", "fetch", "SDL_PROFILE=static-x11", "RUST_HOST=x86_64-unknown-linux-musl"))
-        self.ok(run("make", *fetches[-1], "SOURCES_URL=" + base + "/missing", cwd=self.work))
         self.assertEqual(sorted(self.requests), sorted("/upstream/" + name for name in names + [next(n for n in names if n.startswith("gmp-"))]))
         self.assertEqual((self.work / "gcc-musl/sources/config.sub").read_bytes(), self.payload)
         before = list(self.requests)
@@ -183,7 +183,8 @@ class LibraryBuilds(Workspace):
         archives = set()
         for arch in ("x86_64-linux-musl", "arm-linux-musleabihf"):
             inputs = self.ok(run("make", "-s", "-C", "libs", "-f", "GNUmakefile", "-f", str(query),
-                                 "fixture-inputs", "ARCH=" + arch, cwd=self.work)).stdout.splitlines()
+                                 "fixture-inputs", "ARCH=" + arch, "SDL_PROFILE=headless",
+                                 cwd=self.work)).stdout.splitlines()
             self.ssl_package, self.curl_archive, packages, archive_list = inputs
             self.package_count = len(packages.split()) + 2  # execinfo and Rust's libunwind
             archives.update(archive_list.split())
@@ -240,7 +241,8 @@ class LibraryBuilds(Workspace):
         self.target = self.work / "dyne/x86_64-linux-musl"
 
     def make(self, *args):
-        return self.ok(run("make", "--no-print-directory", "-j4", *args, cwd=self.work))
+        return self.ok(run("make", "--no-print-directory", "-j4", "SDL_PROFILE=headless",
+                           *args, cwd=self.work))
 
     def order(self):
         return (self.target / "order").read_text().splitlines()
@@ -281,7 +283,7 @@ class LibraryBuilds(Workspace):
         marker = self.target / "keep-on-preflight-failure"
         marker.write_text("previous build\n")
         (self.work / "dyne/gcc-musl/bin/x86_64-linux-musl-gcc").unlink()
-        result = run("make", "libs", cwd=self.work)
+        result = run("make", "libs", "SDL_PROFILE=headless", cwd=self.work)
         self.assertNotEqual(result.returncode, 0)
         self.assertEqual(marker.read_text(), "previous build\n")
 
@@ -308,14 +310,15 @@ class LibraryBuilds(Workspace):
         self.make("libs")
         (self.target / "include").mkdir(exist_ok=True)
         (self.target / "include/stale.h").touch()
-        self.ok(run("make", "-C", "libs", "clean", cwd=self.work))
+        self.ok(run("make", "-C", "libs", "clean", "SDL_PROFILE=headless", cwd=self.work))
         self.assertFalse(self.target.exists())
         self.assertTrue((self.work / "libs/GNUmakefile").is_file())
 
     def test_cached_corruption_rejected_even_for_direct_installed_target(self):
         self.make("libs")
         (self.work / ".cache/sources" / self.curl_archive).write_bytes(b"bad cache")
-        result = run("make", "-C", "libs", str(self.target / "lib/libcurl.a"), cwd=self.work)
+        result = run("make", "-C", "libs", "SDL_PROFILE=headless",
+                     str(self.target / "lib/libcurl.a"), cwd=self.work)
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("failed SHA-256 verification", result.stdout)
 
@@ -657,18 +660,21 @@ class Release(Workspace):
             with self.assertRaises(ValueError):
                 checker.check("arm-linux-musleabihf", archive)
 
-    def test_manifest_has_all_eight_profile_archives_and_reruns_cleanly(self):
+    def test_manifest_has_one_archive_per_target_and_reruns_cleanly(self):
         for suffix in ["x86_64", "arm_hf", "arm_64", "riscv_64"]:
-            for profile in ["", "-static-x11"]:
-                name = f"dyne-gcc-musl-{suffix}{profile}.tar.xz"
-                (self.work / name).write_bytes(name.encode())
+            name = f"dyne-gcc-musl-{suffix}.tar.xz"
+            (self.work / name).write_bytes(name.encode())
         script = str(ROOT / "scripts/release-checksums.sh")
         self.ok(run("bash", script, str(self.work)))
         first = (self.work / "SHA256SUMS.txt").read_bytes()
-        self.assertEqual(len(first.splitlines()), 8)
+        self.assertEqual(len(first.splitlines()), 4)
         self.ok(run("bash", script, str(self.work)))
         self.assertEqual((self.work / "SHA256SUMS.txt").read_bytes(), first)
-        (self.work / "dyne-gcc-musl-arm_hf-static-x11.tar.xz").unlink()
+        extra = self.work / "dyne-gcc-musl-arm_hf-static-x11.tar.xz"
+        extra.write_bytes(b"obsolete profile archive")
+        self.assertNotEqual(run("bash", script, str(self.work)).returncode, 0)
+        extra.unlink()
+        (self.work / "dyne-gcc-musl-arm_hf.tar.xz").unlink()
         self.assertNotEqual(run("bash", script, str(self.work)).returncode, 0)
 
     def test_retry_tag_must_match_built_commit(self):

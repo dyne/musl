@@ -2,7 +2,7 @@
 .DEFAULT_GOAL := all
 R := $(abspath ..)
 ARCH ?= x86_64-linux-musl
-SDL_PROFILE ?= headless
+SDL_PROFILE ?= static-x11
 ifneq ($(SDL_PROFILE),headless)
 ifneq ($(SDL_PROFILE),static-x11)
 $(error SDL_PROFILE must be headless or static-x11)

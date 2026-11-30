@@ -59,5 +59,5 @@ maintainer at https://tiswww.case.edu/php/chet/gpgkey.asc, fingerprint
 video callbacks and the framebuffer smoke test when updating SDL.
 
 `static-x11.patch` makes SDL export the SDK's `DyneX11::` targets for static
-X11 linkage. The X11 profile applies it before configuring SDL. The targets
+X11 linkage. The standard build applies it before configuring SDL. The targets
 use the installed prefix and include the transitive XCB and Xau dependencies.

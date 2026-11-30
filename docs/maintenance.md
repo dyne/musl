@@ -29,8 +29,8 @@ retained as artifacts for 90 days, including failed builds.
 ## Compiler caching
 
 CI keeps a separate compressed 2 GiB cache for each target, Alpine branch,
-build flavor and SDL profile. An X11 job without its own snapshot restores the
-matching headless cache when available. Cache keys exclude commit and PR identifiers, allowing
+and build flavor. It can restore snapshots from the former X11 jobs when the
+standard cache is unavailable. Cache keys exclude commit and PR identifiers, allowing
 PRs to restore snapshots warmed on `master`. GitHub's cache access rules still
 apply: a PR's saved cache is available to that PR's reruns, not to other PRs or
 `master`. Master release builds restore master caches. Parallel snapshots are
@@ -98,7 +98,7 @@ WSS on native x86_64. See [the dependency profile and update procedure](bitcoin.
 x86_64 applications and ccache are also executed. Foreign execution needs target
 hardware or an emulator; a cross-link/ELF pass alone is not a runtime test.
 
-The [headless SDL3 profile](sdl3.md) also exercises offscreen software rendering,
+The [SDL3 consumers](sdl3.md) exercise offscreen software rendering,
 PNG/JPEG images, FreeType rasterization and HarfBuzz Arabic shaping. CMake and
 pure-C pkg-config consumers must link statically, including after moving the
 SDK with its original prefix unavailable. Python 3 generates the test font;
@@ -164,9 +164,9 @@ After publication, the release workflow calls `action-consumer.yml` against the
 exact tag. It installs through the companion action, checks warm cache behavior,
 relocates the result and runs static consumers on all four targets. Only x86_64
 programs execute. Run the same workflow manually to validate an existing public
-release without republishing it. Set `static_x11` when the release includes that
-profile. The workflow requires the companion action's `profile` input to install
-and test the X11 SDK. If validation fails, fix the action or publish a new
+release without republishing it. Set `static_x11` to select the separate X11
+archive from v2.12.0. New releases are installed and tested through their
+standard archives. If validation fails, fix the action or publish a new
 toolchain release as appropriate, then rerun validation.
 
 ## Sources and package changes
@@ -386,9 +386,9 @@ this graph or enabling more optional crypto libraries.
 
 ## Release ordering and recovery
 
-The release job consumes the eight archives from the same validated workflow
-run. It checks both SDL profiles for each of the four targets and writes one
-SHA-256 entry per archive. Only then does semantic-release select and
+The release job consumes four archives from the same validated workflow run.
+It requires one SDK per target and writes one SHA-256 entry per archive.
+Only then does semantic-release select and
 tag a version on master. The canonical tag format is `vX.Y.Z`; all publication
 steps use the action's actual Git-tag output and verify that it points to the
 workflow's checked-out commit.
@@ -423,7 +423,7 @@ and receive no mirror credentials.
 The mirror still uses the established unversioned archive names in
 `/srv/ftp/musl`. SCP updates across multiple files are not transactional; a failed
 upload may leave a mixed set until retried. Verify the checksum file against all
-eight downloaded archives after publication. GitHub publication happens only
+four downloaded archives after publication. GitHub publication happens only
 after SCP succeeds, and retrying the retained tag repairs partial uploads.
 
 The build baseline pins Ubuntu 24.04 and Alpine v3.24, and pins semantic-release

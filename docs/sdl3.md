@@ -2,11 +2,9 @@
 
 The SDK includes static SDL **3.4.18**, SDL_image **3.4.8**, SDL_ttf **3.2.2**,
 FreeType **2.15.0** and HarfBuzz **15.0.0**, for all four target architectures.
-The default headless profile supports offscreen rendering, direct Linux
-framebuffer output and image/text processing without a display server. The
-opt-in `static-x11` profile adds visible windows and keyboard and mouse input
-through an X11 server. Both
-profiles use software rendering and omit Wayland, OpenGL, Vulkan and hardware audio.
+The standard SDK supports X11 windows and input, offscreen rendering, and
+direct Linux framebuffer output. SDL uses software rendering and omits
+Wayland, OpenGL, Vulkan, and hardware audio.
 Dummy/offscreen video and dummy/disk audio drivers are included. SDL_mixer and
 SDL_net are not included.
 
@@ -16,7 +14,7 @@ software renderer. Its built-in font rasterizer is independent of SDL_ttf.
 ## Capabilities
 
 - SDL core supplies surfaces, software rendering, events, timers and threads.
-  Dynamic loading is disabled in both profiles.
+  Dynamic loading is disabled.
 - SDL_image uses the release's built-in codecs, including stb and NanoSVG.
   PNG and JPEG loading/saving work without separate libpng/libjpeg packages.
   BMP, GIF, QOI, PNM, PCX, TGA, simple SVG and other built-in formats are also
@@ -30,25 +28,25 @@ software renderer. Its built-in font rasterizer is independent of SDL_ttf.
 FreeType's reverse HarfBuzz dependency is disabled, keeping the static build
 graph acyclic: zlib → FreeType → HarfBuzz → SDL_ttf. SDL_ttf also links SDL core.
 
-## Choose an SDK profile
+## X11 windows
 
-Use the regular `dyne-gcc-musl-<arch>.tar.xz` asset for headless builds. For X11,
-download `dyne-gcc-musl-<arch>-static-x11.tar.xz` and `SHA256SUMS.txt` from the same
-[GitHub release](https://github.com/dyne/musl/releases). Select `profile: static-x11`
-when using [dyne/musl-action](https://github.com/dyne/musl-action). Extract each
-profile into a separate directory so its SDL libraries and metadata stay together.
+Download the standard `dyne-gcc-musl-<arch>.tar.xz` asset and `SHA256SUMS.txt`
+from the same [GitHub release](https://github.com/dyne/musl/releases), or use
+[dyne/musl-action](https://github.com/dyne/musl-action) with its default inputs.
+For the historical v2.12.0 release, select `profile: static-x11` to install
+that release's separate X11 archive.
 
-The X11 archive includes static Xlib, XCB, Xau and the X.Org extension libraries
+The SDK includes static Xlib, XCB, Xau and the X.Org extension libraries
 SDL uses, plus the X11 headers, locale and Compose data, and upstream license
 notices. CMake and pkg-config supply the link dependencies from the SDK. To open
 a window, the application needs access to an X server such as X.Org, XWayland or
-Xvfb. Select SDL's `software` renderer and use `SDL_VIDEODRIVER=x11` to require
+Xvfb. Select SDL's `software` renderer and use `SDL_VIDEO_DRIVER=x11` to require
 X11. When distributing the application with the bundled locale files, set
 `XLOCALEDIR` to the deployed `share/X11/locale` directory.
 
 ## Direct framebuffer output
 
-Both profiles include the `fbdev` driver. Select it explicitly on a dedicated
+The SDK includes the `fbdev` driver. Select it explicitly on a dedicated
 Linux console with write access to `/dev/fb0`.
 
 ```sh
@@ -82,8 +80,7 @@ target_link_libraries(my_app PRIVATE SDL3_ttf::SDL3_ttf-static
   SDL3_image::SDL3_image-static SDL3::SDL3-static)
 ```
 
-The exported targets resolve the static font/zlib and, for `static-x11`, the X11
-dependency closure. Enable
+The exported targets resolve the static font, zlib, and X11 dependencies. Enable
 C++ in the consumer project alongside C when using the CMake font target,
 because HarfBuzz is implemented in C++. `pkg-config --static` also supplies
 the C++ runtime for C callers:
@@ -100,7 +97,7 @@ for static PIE. New libraries are built with PIC and their package metadata
 supports SDK relocation. HarfBuzz's CMake export is adjusted to preserve the
 FreeType/zlib closure; see [the patch notes](https://github.com/dyne/musl/blob/master/libs/patches/README.md).
 
-For offscreen windows, set `SDL_VIDEODRIVER=offscreen` with either profile.
+For offscreen windows, set `SDL_VIDEO_DRIVER=offscreen`.
 Surface processing can also run without creating a window.
 
 ## Maintenance and validation
@@ -123,8 +120,9 @@ Foreign runtime validation requires target hardware or emulation. The
 `sdl-fbdev --draw` on a dedicated framebuffer console or VM to verify frame
 presentation and clipped updates by reading back the framebuffer.
 
-Build the X11 SDK with `make prepare SDL_PROFILE=static-x11`. X.Org versions
-are pinned in `libs/x11.mk`. Release CI extracts and moves each X11 archive,
+Build the standard SDK with `make prepare`. For a local build that omits X11,
+use `make prepare SDL_PROFILE=headless`. X.Org versions are pinned in
+`libs/x11.mk`. Release CI extracts and moves each SDK archive,
 links consumers using both metadata formats, then checks their ELF architecture
 and absence of an interpreter and shared-library dependencies. On x86_64 it
 also runs both programs under Xvfb, reads back a presented pixel from the X11

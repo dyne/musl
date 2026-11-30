@@ -36,14 +36,12 @@ jobs:
           shellcheck prepare.sh scripts/*.sh
 
   gcc-musl-build:
-    name: Build and validate ${{ matrix.target }} (${{ matrix.profile }})
+    name: Build and validate ${{ matrix.target }}
     needs: checks
     runs-on: ubuntu-24.04
     strategy:
       fail-fast: false
       matrix:
-        output: [x86_64, arm_hf, riscv_64, arm_64]
-        profile: [headless, static-x11]
         include:
           - target: x86_64-linux-musl
             output: x86_64
@@ -55,8 +53,7 @@ jobs:
             output: arm_64
     env:
       ARCH: ${{ matrix.target }}
-      SDL_PROFILE: ${{ matrix.profile }}
-      OUTPUT_SUFFIX: ${{ matrix.output }}${{ matrix.profile == 'static-x11' && '-static-x11' || '' }}
+      OUTPUT_SUFFIX: ${{ matrix.output }}
       ALPINE_BRANCH: v3.24
       BUILD_FLAVOR: static-small
       # The workspace is mounted at the same path inside and outside Alpine.
@@ -72,8 +69,8 @@ jobs:
           mkdir -p "$CCACHE_DIR"
       - uses: hendrikmuhs/ccache-action@v1.2
         with:
-          key: ${{ matrix.profile == 'static-x11' && 'static-x11-' || '' }}v2-${{ runner.os }}-${{ env.ALPINE_BRANCH }}-${{ env.BUILD_FLAVOR }}-${{ matrix.target }}
-          restore-keys: ${{ matrix.profile == 'static-x11' && format('v2-{0}-{1}-{2}-{3}', runner.os, env.ALPINE_BRANCH, env.BUILD_FLAVOR, matrix.target) || '' }}
+          key: v2-${{ runner.os }}-${{ env.ALPINE_BRANCH }}-${{ env.BUILD_FLAVOR }}-${{ matrix.target }}
+          restore-keys: static-x11-v2-${{ runner.os }}-${{ env.ALPINE_BRANCH }}-${{ env.BUILD_FLAVOR }}-${{ matrix.target }}
           max-size: 2G
       - name: Build pinned Alpine chroot
         run: sudo make chroot ALPINE_BRANCH="$ALPINE_BRANCH"
@@ -92,13 +89,13 @@ jobs:
           set -euo pipefail
           mkdir -p test-results
           /alpine/enter-chroot make -C gcc-musl fetch-sources 2>&1 | tee test-results/fetch.log
-          /alpine/enter-chroot make -C libs fetch SDL_PROFILE="$SDL_PROFILE" 2>&1 | tee -a test-results/fetch.log
+          /alpine/enter-chroot make -C libs fetch 2>&1 | tee -a test-results/fetch.log
       - name: Build compiler and libraries, prepare package
         shell: bash
         run: |
           set -o pipefail
           mkdir -p test-results
-          /alpine/enter-chroot make prepare BUILD_FLAVOR="$BUILD_FLAVOR" SDL_PROFILE="$SDL_PROFILE" 2>&1 | tee test-results/build.log
+          /alpine/enter-chroot make prepare BUILD_FLAVOR="$BUILD_FLAVOR" 2>&1 | tee test-results/build.log
       - name: Verify bootstrap C and C++ cache hits
         shell: bash
         run: |
@@ -112,9 +109,8 @@ jobs:
       - name: Compress validated package
         run: |
           tar -cJf "dyne-gcc-musl-${OUTPUT_SUFFIX}.tar.xz" dyne
-          python3 scripts/check-archive.py "$ARCH" "dyne-gcc-musl-${OUTPUT_SUFFIX}.tar.xz" "$SDL_PROFILE"
+          python3 scripts/check-archive.py "$ARCH" "dyne-gcc-musl-${OUTPUT_SUFFIX}.tar.xz"
       - name: Verify relocated static X11 consumers
-        if: matrix.profile == 'static-x11'
         shell: bash
         run: |
           set -euo pipefail
@@ -267,4 +263,4 @@ jobs:
     uses: ./.github/workflows/action-consumer.yml
     with:
       release_tag: ${{ needs.release.outputs.published_tag }}
-      static_x11: true
+      require_x11: true
