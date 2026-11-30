@@ -127,11 +127,12 @@ class Downloads(Workspace):
         for directory, filename in [("gcc-musl", "Makefile"), ("libs", "GNUmakefile")]:
             (self.work / directory).mkdir()
             shutil.copy(ROOT / directory / filename, self.work / directory / filename)
-        for makefile in ["media.mk", "ffmpeg.mk"]:
+        for makefile in ["media.mk", "ffmpeg.mk", "x11.mk"]:
             shutil.copy(ROOT / "libs" / makefile, self.work / "libs")
         shutil.copytree(ROOT / "gcc-musl/hashes", self.work / "gcc-musl/hashes")
         shutil.copytree(ROOT / "scripts", self.work / "scripts")
-        names = [line.split()[0] for line in (ROOT / "sources.urls").read_text().splitlines()]
+        pins = dict(line.split() for line in (ROOT / "sources.urls").read_text().splitlines())
+        names = list(pins)
         digest = hashlib.sha256(self.payload).hexdigest()
         self.manifest.write_text("".join(f"{digest}  {name}\n" for name in names))
         base = f"http://127.0.0.1:{self.server.server_port}"
@@ -146,6 +147,11 @@ class Downloads(Workspace):
         fetches.append(("-C", "libs", "fetch", "ARCH=x86_64-linux-musl", "RUST_HOST=x86_64-unknown-linux-gnu"))
         for args in fetches:
             self.ok(run("make", *args, "SOURCES_URL=" + base + "/missing", cwd=self.work))
+        x11_names = [name for name, url in pins.items() if url.startswith("https://xorg.freedesktop.org/")]
+        self.assertTrue(x11_names)
+        self.assertTrue(all("/upstream/" + name not in self.requests for name in x11_names))
+        fetches.append(("-C", "libs", "fetch", "SDL_PROFILE=static-x11", "RUST_HOST=x86_64-unknown-linux-musl"))
+        self.ok(run("make", *fetches[-1], "SOURCES_URL=" + base + "/missing", cwd=self.work))
         self.assertEqual(sorted(self.requests), sorted("/upstream/" + name for name in names + [next(n for n in names if n.startswith("gmp-"))]))
         self.assertEqual((self.work / "gcc-musl/sources/config.sub").read_bytes(), self.payload)
         before = list(self.requests)
@@ -335,7 +341,7 @@ class LibraryBuilds(Workspace):
         self.make("libs")
         marker = self.target / "obsolete.h"
         marker.touch()
-        patch = next((self.work / "libs/patches").glob("*/*.patch"))
+        patch = next((self.work / "libs/patches").glob("zeromq-*/*.patch"))
         patch.write_text(patch.read_text() + "\n")
         self.make("libs")
         self.assertFalse(marker.exists())
@@ -603,9 +609,15 @@ class Preparation(Workspace):
         metadata.parent.mkdir()
         metadata.write_text(f"prefix=/home/runner/work/musl/musl/dyne/{self.arch}\n"
                             "Libs: -L${prefix}/lib -lcurl -lssh2 -lz -lcrypto\n")
+        protocol = self.target / "share/pkgconfig/xproto.pc"
+        protocol.parent.mkdir(parents=True)
+        protocol.write_text(f"prefix=/home/runner/work/musl/musl/dyne/{self.arch}\n"
+                            "includedir=${prefix}/include\n")
         self.ok(run("bash", str(ROOT / "prepare.sh"), self.arch, cwd=self.work, env=self.env))
         self.assertIn("prefix=${pcfiledir}/../..", metadata.read_text())
         self.assertNotIn("/home/runner", metadata.read_text())
+        self.assertIn("prefix=${pcfiledir}/../..", protocol.read_text())
+        self.assertNotIn("/home/runner", protocol.read_text())
 
 
 class Release(Workspace):
@@ -643,16 +655,18 @@ class Release(Workspace):
             with self.assertRaises(ValueError):
                 checker.check("arm-linux-musleabihf", archive)
 
-    def test_manifest_has_exactly_four_archive_hashes_and_reruns_cleanly(self):
+    def test_manifest_has_all_eight_profile_archives_and_reruns_cleanly(self):
         for suffix in ["x86_64", "arm_hf", "arm_64", "riscv_64"]:
-            (self.work / ("dyne-gcc-musl-" + suffix + ".tar.xz")).write_bytes(suffix.encode())
+            for profile in ["", "-static-x11"]:
+                name = f"dyne-gcc-musl-{suffix}{profile}.tar.xz"
+                (self.work / name).write_bytes(name.encode())
         script = str(ROOT / "scripts/release-checksums.sh")
         self.ok(run("bash", script, str(self.work)))
         first = (self.work / "SHA256SUMS.txt").read_bytes()
-        self.assertEqual(len(first.splitlines()), 4)
+        self.assertEqual(len(first.splitlines()), 8)
         self.ok(run("bash", script, str(self.work)))
         self.assertEqual((self.work / "SHA256SUMS.txt").read_bytes(), first)
-        (self.work / "dyne-gcc-musl-arm_hf.tar.xz").unlink()
+        (self.work / "dyne-gcc-musl-arm_hf-static-x11.tar.xz").unlink()
         self.assertNotEqual(run("bash", script, str(self.work)).returncode, 0)
 
     def test_retry_tag_must_match_built_commit(self):

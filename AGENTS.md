@@ -153,8 +153,10 @@ Avena's C++17/thread/atomic and OpenSSL-compatible TLS dependencies are already
 bundled; see `docs/avena.md`. Its tests need host OpenSSL (set
 AVENA_OPENSSL_EXECUTABLE explicitly), not the target LibreSSL CLI.
 SDL 3.4.18, SDL_image 3.4.8, SDL_ttf 3.2.2, FreeType 2.15.0 and HarfBuzz 15.0.0
-provide the headless/offscreen software-rendering profile in `docs/sdl3.md`.
-No desktop/GPU/hardware-audio backend is included. Image codecs are built in;
+provide the default headless/offscreen software-rendering profile in `docs/sdl3.md`.
+`SDL_PROFILE=static-x11` adds X11 windows and input through bundled static X.Org
+libraries with locale data in `share/X11/locale`. Both profiles use software rendering.
+Image codecs are built in;
 FreeType uses target zlib but disables its reverse HarfBuzz dependency.
 HarfBuzz's FreeType/zlib CMake closure is patched and restored by
 `libs/cmake/harfbuzzConfig.cmake`; patch/helper hashes invalidate library state.
@@ -219,16 +221,17 @@ The downloader still supports `git+https://REPOSITORY.git#FULL_40_HEX_COMMIT:PAT
 for explicitly selected Git inputs, with bounded retries, timeouts and SHA-256
 checks. Git and timeout are required when downloading such inputs.
 
-CI's compressed 2 GiB ccache snapshots are keyed by target, Alpine branch and
-build flavor, with a stable v2 prefix and no commit/PR identifier. PRs can restore
+CI's compressed 2 GiB ccache snapshots are keyed by target, Alpine branch,
+build flavor and SDL profile. Static X11 jobs can seed their cache from the
+matching headless build. PRs can restore
 master caches; GitHub isolates PR-written caches to that PR, so they cannot warm
 master or other PRs. Master release builds restore master caches. Snapshots are
 not merged across jobs. No external remote cache service is configured.
 `CCACHE_DIR` is the same workspace `.cache/ccache` path inside/outside Alpine;
 CCACHE_* is explicitly whitelisted and compiler_check is content. CI verifies
 the chroot settings, requires real C/C++ hits from scripts/check-ccache.sh, saves
-stats, then repairs runner ownership before cache upload. The first v2 build is
-cold. See maintenance for local commands and cache limitations.
+stats, then repairs runner ownership before cache upload. See maintenance for
+local commands and cache limitations.
 
 ## CMake and package checks
 
@@ -271,11 +274,11 @@ production-Alpine/foreign-runtime validation limits.
 
 ## Release and website
 
-CI validates on PRs, master pushes and manual dispatch. All four target builds
-and smoke checks must pass before a releasing master push invokes semantic-release.
+CI validates on PRs, master pushes and manual dispatch. Both profiles must pass
+build and smoke checks on all four targets before a master release.
 Canonical tags are **vX.Y.Z**, using new_release_git_tag consistently.
 Conventional fix/feat/breaking commits drive patch/minor/major versions,
-independently of GCC/musl versions. Archive completeness and the four-entry
+independently of GCC/musl versions. Archive completeness and the eight-entry
 SHA256SUMS manifest are checked before tagging; the manifest does not hash itself.
 
 Publication stages a GitHub draft with assets, uploads the established filenames
@@ -348,8 +351,9 @@ the new downstream consumer job, which needs its version/digest inputs.
 The release workflow explicitly calls `action-consumer.yml` after publication;
 do not rely solely on a `release: published` trigger, because publication uses
 GITHUB_TOKEN. The consumer workflow also supports manual dispatch for existing
-public releases. It tests four targets, a warm archive cache, relocation and
-static consumers, recording the exact action revision/tag/digest. For any
+public releases. It tests the published profiles on four targets, a warm
+archive cache, relocation and static consumers, recording the exact action
+revision/tag/digest. For any
 claimed static-link failure, capture the archive digest, compiler path/version/
 target, exact link command and complete error before attributing it to a release.
 

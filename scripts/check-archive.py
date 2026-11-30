@@ -6,11 +6,20 @@ import sys
 import tarfile
 
 TARGETS = {"x86_64-linux-musl", "arm-linux-musleabihf", "riscv64-linux-musl", "aarch64-linux-musl"}
+X11_LIBRARIES = {
+    "X11": "x11", "X11-xcb": "x11-xcb", "Xau": "xau", "xcb": "xcb",
+    "Xext": "xext", "Xfixes": "xfixes", "Xrender": "xrender", "Xcursor": "xcursor",
+    "Xi": "xi", "Xrandr": "xrandr", "Xss": "xscrnsaver", "Xtst": "xtst",
+}
+X11_SOURCE_PACKAGES = {"lib" + name for name in X11_LIBRARIES if name not in {"X11-xcb", "Xss"}}
+X11_SOURCE_PACKAGES.update({"libXScrnSaver", "xtrans", "xcb-proto"})
 
 
-def check(arch, archive):
+def check(arch, archive, profile="headless"):
     if arch not in TARGETS:
         raise ValueError("unsupported target tuple")
+    if profile not in {"headless", "static-x11"}:
+        raise ValueError("unsupported SDL profile")
     compiler = "dyne/gcc-musl"
     target = "dyne/" + arch
     required = {compiler + "/settings.cmake", compiler + "/README.txt", target + "/README.txt",
@@ -80,6 +89,20 @@ def check(arch, archive):
                     ["ffmpeg/COPYING.LGPLv2.1", "ffmpeg/LICENSE.md", "dav1d/COPYING", "libvpx/LICENSE",
                      "libvpx/PATENTS", "libjxl/LICENSE", "libjxl/PATENTS", "highway/LICENSE", "brotli/LICENSE",
                      "lcms2/LICENSE", "libass/COPYING", "zimg/COPYING", "bzip2/LICENSE", "xz/COPYING"])
+    x11_config = target + "/lib/cmake/DyneX11/DyneX11Config.cmake"
+    patterns = [target + "/lib/cmake/Boost-*/BoostConfig.cmake",
+                target + "/lib/cmake/boost_headers-*/boost_headers-config.cmake"]
+    if profile == "static-x11":
+        required.add(x11_config)
+        required.update(f"{target}/lib/lib{name}.a" for name in X11_LIBRARIES)
+        required.update(f"{target}/lib/pkgconfig/{name}.pc" for name in X11_LIBRARIES.values())
+        required.update(f"{target}/share/pkgconfig/{name}.pc" for name in ("xproto", "xcb-proto", "xtrans"))
+        required.update(f"{target}/include/{name}" for name in
+                        ("X11/Xlib.h", "X11/extensions/XTest.h", "xcb/xcb.h"))
+        required.update(f"{target}/share/X11/locale/{name}" for name in
+                        ("locale.alias", "locale.dir", "compose.dir", "en_US.UTF-8/Compose", "en_US.UTF-8/XLC_LOCALE"))
+        patterns.extend(f"{target}/share/licenses/{name}-*/COPYING" for name in sorted(X11_SOURCE_PACKAGES))
+        patterns.append(f"{target}/share/licenses/xorgproto-*/COPYING-x11proto")
     with tarfile.open(archive, "r:xz") as package:
         members = package.getmembers()
         for member in members:
@@ -93,17 +116,18 @@ def check(arch, archive):
         if missing:
             raise ValueError("missing package files: " + ", ".join(sorted(missing)))
         names = {str(PurePosixPath(m.name)) for m in members if m.isfile()}
-        for pattern in [target + "/lib/cmake/Boost-*/BoostConfig.cmake",
-                        target + "/lib/cmake/boost_headers-*/boost_headers-config.cmake"]:
+        if profile == "headless" and x11_config in names:
+            raise ValueError("static X11 metadata in headless archive")
+        for pattern in patterns:
             if not any(fnmatch.fnmatch(name, pattern) for name in names):
                 raise ValueError("missing package metadata: " + pattern)
 
 
 if __name__ == "__main__":
     try:
-        if len(sys.argv) != 3:
-            raise ValueError("usage: check-archive.py TARGET ARCHIVE.tar.xz")
-        check(sys.argv[1], sys.argv[2])
+        if len(sys.argv) not in (3, 4):
+            raise ValueError("usage: check-archive.py TARGET ARCHIVE.tar.xz [headless|static-x11]")
+        check(*sys.argv[1:])
     except (ValueError, OSError, tarfile.TarError) as error:
         sys.exit(str(error))
     print("Package layout and target-library checks passed: " + sys.argv[2])
