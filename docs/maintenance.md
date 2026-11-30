@@ -164,10 +164,10 @@ After publication, the release workflow calls `action-consumer.yml` against the
 exact tag. It installs through the companion action, checks warm cache behavior,
 relocates the result and runs static consumers on all four targets. Only x86_64
 programs execute. Run the same workflow manually to validate an existing public
-release without republishing it. A failed post-publication check does not retract
-or replace already-public assets. Fix the action or make a new toolchain release
-as appropriate, then rerun validation. Install the companion action repair before
-merging this workflow: it requires the new `version` and `sha256` inputs.
+release without republishing it. Set `static_x11` when the release includes that
+profile. The workflow requires the companion action's `profile` input to install
+and test the X11 SDK. If validation fails, fix the action or publish a new
+toolchain release as appropriate, then rerun validation.
 
 ## Sources and package changes
 
@@ -386,9 +386,9 @@ this graph or enabling more optional crypto libraries.
 
 ## Release ordering and recovery
 
-The release job consumes the four archives from the same validated workflow
-run. It first checks completeness and writes exactly four SHA-256 entries;
-`SHA256SUMS.txt` never hashes itself. Only then does semantic-release select and
+The release job consumes the eight archives from the same validated workflow
+run. It checks both SDL profiles for each of the four targets and writes one
+SHA-256 entry per archive. Only then does semantic-release select and
 tag a version on master. The canonical tag format is `vX.Y.Z`; all publication
 steps use the action's actual Git-tag output and verify that it points to the
 workflow's checked-out commit.
@@ -423,7 +423,7 @@ and receive no mirror credentials.
 The mirror still uses the established unversioned archive names in
 `/srv/ftp/musl`. SCP updates across multiple files are not transactional; a failed
 upload may leave a mixed set until retried. Verify the checksum file against all
-four downloaded archives after publication. GitHub publication happens only
+eight downloaded archives after publication. GitHub publication happens only
 after SCP succeeds, and retrying the retained tag repairs partial uploads.
 
 The build baseline pins Ubuntu 24.04 and Alpine v3.24, and pins semantic-release

@@ -51,3 +51,9 @@ The archive SHA-256 pin was computed from the exact GNU HTTPS release bytes.
 Its detached signature verified against the key linked by the upstream
 maintainer at https://tiswww.case.edu/php/chet/gpgkey.asc, fingerprint
 `7C0135FB088AAF6C66C650B9BB5869F064EA74AB` (no independent trust certification).
+
+## SDL 3.4.18
+
+`static-x11.patch` makes SDL export the SDK's `DyneX11::` targets for static
+X11 linkage. The X11 profile applies it before configuring SDL. The targets
+use the installed prefix and include the transitive XCB and Xau dependencies.

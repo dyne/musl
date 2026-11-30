@@ -2,6 +2,12 @@
 .DEFAULT_GOAL := all
 R := $(abspath ..)
 ARCH ?= x86_64-linux-musl
+SDL_PROFILE ?= headless
+ifneq ($(SDL_PROFILE),headless)
+ifneq ($(SDL_PROFILE),static-x11)
+$(error SDL_PROFILE must be headless or static-x11)
+endif
+endif
 PREFIX ?= $(R)/dyne/$(ARCH)
 T := $(abspath $(PREFIX))
 BUILD_ROOT ?= $(R)/build/libs
@@ -22,7 +28,7 @@ RANLIB := $(TOOLCHAIN)/bin/$(ARCH)-ranlib
 CFLAGS ?= -g0 -Os -fstack-protector-all -D_FORTIFY_SOURCE=2 -fno-strict-overflow
 CXXFLAGS ?= $(CFLAGS)
 LDFLAGS ?= -static
-export PKG_CONFIG_LIBDIR := $(T)/lib/pkgconfig
+export PKG_CONFIG_LIBDIR := $(T)/lib/pkgconfig:$(T)/share/pkgconfig
 export PKG_CONFIG_PATH :=
 export PKG_CONFIG_SYSROOT_DIR :=
 
@@ -58,6 +64,8 @@ HARFBUZZ_PATCHES := $(sort $(wildcard patches/$(HARFBUZZ)/*.patch))
 READLINE_PATCHES := $(sort $(wildcard patches/$(READLINE)/*.patch))
 LIBRARY_PATCHES := $(ZMQ_PATCHES) $(HARFBUZZ_PATCHES) $(READLINE_PATCHES)
 PACKAGE_CMAKE := $(sort $(wildcard cmake/*.cmake cmake/imgui/*))
+
+SDL_X11_FLAGS := -DSDL_X11=OFF
 
 PACKAGES := $(LIBSSL) $(ZLIB) $(CURL) $(SSH2) $(CCACHE) $(NCURSES) $(READLINE) $(KYOTOCAB) $(BOOST) $(SQLITE) $(GMP) $(NETTLE) $(GNUTLS) $(SODIUM) $(ZMQ) $(SDL) $(SDLIMAGE) $(SDLTTF) $(FREETYPE) $(HARFBUZZ) $(IMGUI) $(LIBFFI) $(PCRE2) $(GLIB) $(LIBUUID) $(LIBMAGIC)
 ARCHIVES := $(LIBSSL).tar.gz $(ZLIB).tar.gz $(CURL).tar.xz $(SSH2).tar.xz $(CCACHE).tar.xz $(NCURSES).tar.gz $(KYOTOCAB).tar.gz \
@@ -126,6 +134,9 @@ CMAKE_FLAGS = -G Ninja -DARCH=$(ARCH) -DROOT="$(R)" -DTARGET_PREFIX="$(T)" \
 
 include media.mk
 include ffmpeg.mk
+ifeq ($(SDL_PROFILE),static-x11)
+include x11.mk
+endif
 
 .PHONY: all fetch build clean FORCE
 # Verify every cached input before any extraction or compilation starts.
@@ -138,8 +149,8 @@ build: $(OUTPUTS)
 
 $(B)/config: FORCE
 	@mkdir -p "$(B)"
-	@set -e; { $(foreach key,ARCH T TOOLCHAIN CC CXX AR RANLIB CFLAGS CXXFLAGS LDFLAGS PACKAGES ARCHIVES CCACHE_LAUNCHER,printf '%s\n' '$(key)=$($(key))';) \
-		sha256sum GNUmakefile media.mk ffmpeg.mk "$(R)/settings.cmake" "$(CHECKSUMS)" "$(TOOLCHAIN)/bin/$(ARCH)-gcc"; \
+	@set -e; { $(foreach key,ARCH T TOOLCHAIN CC CXX AR RANLIB CFLAGS CXXFLAGS LDFLAGS PACKAGES ARCHIVES CCACHE_LAUNCHER SDL_PROFILE,printf '%s\n' '$(key)=$($(key))';) \
+		sha256sum GNUmakefile media.mk ffmpeg.mk $(X11_RECIPE_INPUTS) "$(R)/settings.cmake" "$(CHECKSUMS)" "$(TOOLCHAIN)/bin/$(ARCH)-gcc"; \
 		$(foreach input,$(LIBRARY_PATCHES) $(PACKAGE_CMAKE) $(MEDIA_INPUTS),sha256sum "$(input)";) \
 		if test "$(TOOLCHAIN)" = "$(R)/dyne/gcc-musl" && test -f "$(R)/build/toolchain/$(ARCH)/config"; then \
 			sha256sum "$(R)/build/toolchain/$(ARCH)/config"; \
@@ -427,19 +438,19 @@ $(ZMQ_OUTPUTS) &: $(B)/$(ZMQ)/.patched $(GNUTLS_OUTPUTS) $(SODIUM_OUTPUTS)
 	mkdir -p "$(T)/share/licenses/zeromq"
 	cp "$(B)/$(ZMQ)/LICENSE" "$(T)/share/licenses/zeromq/"
 
-# Headless profile: deterministic software rendering with no display/audio
-# service dependencies and no runtime dlopen in fully static musl applications.
-$(SDL_OUTPUTS) &: $(B)/$(SDL)/.extracted
+# Keep offscreen rendering and the same software-only feature set in both profiles.
+$(SDL_OUTPUTS) &: $(B)/$(SDL)/.extracted $(SDL_X11_INPUTS)
 	$(CACHE_ENV) cmake -S "$(B)/$(SDL)" -B "$(B)/$(SDL)/build" $(CMAKE_FLAGS) \
 		-DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_LIBDIR=lib -DCMAKE_POSITION_INDEPENDENT_CODE=ON \
 		-DSDL_SHARED=OFF -DSDL_STATIC=ON -DSDL_RELOCATABLE=ON -DSDL_DEPS_SHARED=OFF \
 		-DSDL_TESTS=OFF -DSDL_TEST_LIBRARY=OFF -DSDL_EXAMPLES=OFF -DSDL_INSTALL_CPACK=OFF \
-		-DSDL_UNIX_CONSOLE_BUILD=ON -DSDL_X11=OFF -DSDL_WAYLAND=OFF -DSDL_KMSDRM=OFF -DSDL_OPENGL=OFF -DSDL_OPENGLES=OFF \
+		-DSDL_UNIX_CONSOLE_BUILD=ON $(SDL_X11_FLAGS) -DSDL_WAYLAND=OFF -DSDL_KMSDRM=OFF -DSDL_OPENGL=OFF -DSDL_OPENGLES=OFF \
 		-DSDL_VULKAN=OFF -DSDL_GPU=OFF -DSDL_OFFSCREEN=ON -DSDL_DUMMYVIDEO=ON \
 		-DSDL_ALSA=OFF -DSDL_JACK=OFF -DSDL_PIPEWIRE=OFF -DSDL_PULSEAUDIO=OFF -DSDL_SNDIO=OFF -DSDL_OSS=OFF \
 		-DSDL_DBUS=OFF -DSDL_IBUS=OFF -DSDL_LIBUDEV=OFF -DSDL_LIBURING=OFF -DSDL_HIDAPI=OFF \
 		-DSDL_CAMERA=OFF -DSDL_DIALOG=OFF -DSDL_LOADSO=OFF -DSDL_RPI=OFF -DSDL_ROCKCHIP=OFF -DSDL_VIVANTE=OFF
 	$(CACHE_ENV) cmake --build "$(B)/$(SDL)/build" --parallel $(JOBS)
+	$(SDL_X11_CHECK)
 	$(CACHE_ENV) cmake --install "$(B)/$(SDL)/build"
 	mkdir -p "$(T)/share/licenses/SDL3"
 	cp "$(B)/$(SDL)/LICENSE.txt" "$(T)/share/licenses/SDL3/"

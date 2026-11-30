@@ -9,7 +9,8 @@ import re
 
 def relocate(prefix):
     prefix = Path(prefix).resolve()
-    pcfiles = sorted((prefix / 'lib/pkgconfig').glob('*.pc'))
+    pcfiles = sorted(path for directory in ('lib/pkgconfig', 'share/pkgconfig')
+                     for path in (prefix / directory).glob('*.pc'))
     configfiles = [path for path in sorted((prefix / 'bin').glob('*-config'))
                    if path.is_file() and path.read_bytes().startswith(b'#!')]
     old_prefixes = {str(prefix)}

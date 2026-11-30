@@ -6,12 +6,20 @@ on:
         description: Exact published dyne/musl release tag
         type: string
         required: true
+      static_x11:
+        description: Also validate the static-x11 profile
+        type: boolean
+        default: false
   workflow_dispatch:
     inputs:
       release_tag:
         description: Exact published dyne/musl release tag
         type: string
         required: true
+      static_x11:
+        description: Also validate the static-x11 profile
+        type: boolean
+        default: false
 permissions:
   contents: read
 jobs:
@@ -20,6 +28,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
+        suffix: [x86_64, arm_64, arm_hf, riscv_64]
+        profile: ${{ fromJSON(inputs.static_x11 && '["headless", "static-x11"]' || '["headless"]') }}
         include:
           - target: x86_64-linux-musl
             suffix: x86_64
@@ -42,21 +52,28 @@ jobs:
           path: .musl-action
           persist-credentials: false
       - name: Install consumer tools
+        env:
+          PROFILE: ${{ matrix.profile }}
+          ARCH: ${{ matrix.target }}
         run: |
           sudo apt-get update
-          sudo apt-get install -y cmake pkgconf ccache openssl
+          packages=(cmake pkgconf ccache openssl)
+          if [[ $PROFILE == static-x11 && $ARCH == x86_64-linux-musl ]]; then packages+=(xvfb xauth); fi
+          sudo apt-get install -y "${packages[@]}"
       - name: Install the published archive through the action
         uses: ./.musl-action
         id: first
         with:
           target_arch: ${{ matrix.suffix }}
           version: ${{ inputs.release_tag }}
+          profile: ${{ matrix.profile }}
       - name: Verify warm archive cache
         uses: ./.musl-action
         id: warm
         with:
           target_arch: ${{ matrix.suffix }}
           version: ${{ steps.first.outputs.version }}
+          profile: ${{ matrix.profile }}
           sha256: ${{ steps.first.outputs.sha256 }}
       - name: Verify action outputs and relocated static consumers
         env:
@@ -66,14 +83,20 @@ jobs:
           VERSION: ${{ steps.warm.outputs.version }}
           DIGEST: ${{ steps.warm.outputs.sha256 }}
           REQUESTED: ${{ inputs.release_tag }}
+          PROFILE: ${{ matrix.profile }}
+          INSTALLED_PROFILE: ${{ steps.warm.outputs.profile }}
         run: |
           test "$VERSION" = "$REQUESTED"
           test "$CACHE_HIT" = true
+          if [[ $PROFILE == static-x11 ]]; then test "$INSTALLED_PROFILE" = "$PROFILE"; fi
           prefix=$(dirname "$(dirname "$(dirname "$CC")")")
           moved="$prefix-relocated"
           mv "$prefix" "$moved"
           TOOLCHAIN="$moved/gcc-musl" TARGET_PREFIX="$moved/$ARCH" \
             bash scripts/smoke.sh "$ARCH"
+          if [[ $PROFILE == static-x11 ]]; then
+            bash scripts/smoke-sdl-x11.sh "$ARCH" "$moved"
+          fi
           revision=$(git -C .musl-action rev-parse HEAD)
-          printf 'Release: %s\nTarget: %s\nSHA256: %s\nAction: %s\n' \
-            "$VERSION" "$ARCH" "$DIGEST" "$revision" >> "$GITHUB_STEP_SUMMARY"
+          printf 'Release: %s\nTarget: %s\nProfile: %s\nSHA256: %s\nAction: %s\n' \
+            "$VERSION" "$ARCH" "$PROFILE" "$DIGEST" "$revision" >> "$GITHUB_STEP_SUMMARY"
