@@ -15,7 +15,7 @@ X11_SOURCE_PACKAGES = {"lib" + name for name in X11_LIBRARIES if name not in {"X
 X11_SOURCE_PACKAGES.update({"libXScrnSaver", "xtrans", "xcb-proto"})
 
 
-def check(arch, archive, profile="headless"):
+def check(arch, archive, profile="static-x11"):
     if arch not in TARGETS:
         raise ValueError("unsupported target tuple")
     if profile not in {"headless", "static-x11"}:

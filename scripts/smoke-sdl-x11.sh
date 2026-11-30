@@ -39,7 +39,7 @@ for consumer in sdl-x11 sdl-x11-pkgconfig; do
 done
 
 if [[ $arch == x86_64-linux-musl && $(uname -m) == x86_64 ]]; then
-    SDL_VIDEODRIVER=x11 LC_ALL=C.UTF-8 XLOCALEDIR="$locale_dir" \
+    SDL_VIDEO_DRIVER=x11 LC_ALL=C.UTF-8 XLOCALEDIR="$locale_dir" \
         xvfb-run -a -s '-screen 0 640x480x24 -nolisten tcp' \
         ctest --test-dir "$build" --output-on-failure
 fi

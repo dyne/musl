@@ -138,9 +138,9 @@ and the OpenSSL-compatible static SSL/crypto libraries from LibreSSL. Avena's
 core and WebSocket modules need no additional third-party packages.
 
 [SDL3 graphics](sdl3.md) includes SDL **3.4.18**, SDL_image **3.4.8**,
-SDL_ttf **3.2.2**, FreeType **2.15.0** and HarfBuzz **15.0.0** for software
-rendering offscreen or directly to `/dev/fb0`, image loading and text shaping.
-Choose the `static-x11` archive to add X11 windows and input.
+SDL_ttf **3.2.2**, FreeType **2.15.0** and HarfBuzz **15.0.0** in the standard
+archive. SDL supports X11 windows and input, offscreen software rendering,
+and direct output to `/dev/fb0`.
 [Dear ImGui 1.93.0](imgui.md) adds widgets and font-atlas rendering through
 SDL3's software renderer, with no additional external libraries.
 

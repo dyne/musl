@@ -6,8 +6,8 @@ on:
         description: Exact published dyne/musl release tag
         type: string
         required: true
-      static_x11:
-        description: Also validate the static-x11 profile
+      require_x11:
+        description: Require X11 in the standard archive
         type: boolean
         default: false
   workflow_dispatch:
@@ -17,7 +17,7 @@ on:
         type: string
         required: true
       static_x11:
-        description: Also validate the static-x11 profile
+        description: Select the legacy static-x11 archive
         type: boolean
         default: false
 permissions:
@@ -28,8 +28,6 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        suffix: [x86_64, arm_64, arm_hf, riscv_64]
-        profile: ${{ fromJSON(inputs.static_x11 && '["headless", "static-x11"]' || '["headless"]') }}
         include:
           - target: x86_64-linux-musl
             suffix: x86_64
@@ -39,6 +37,9 @@ jobs:
             suffix: arm_hf
           - target: riscv64-linux-musl
             suffix: riscv_64
+    env:
+      ARCH: ${{ matrix.target }}
+      PROFILE: ${{ inputs.static_x11 && 'static-x11' || 'headless' }}
     steps:
       - name: Check out the smoke tests for the published release
         uses: actions/checkout@v6
@@ -52,13 +53,10 @@ jobs:
           path: .musl-action
           persist-credentials: false
       - name: Install consumer tools
-        env:
-          PROFILE: ${{ matrix.profile }}
-          ARCH: ${{ matrix.target }}
         run: |
           sudo apt-get update
           packages=(cmake pkgconf ccache openssl)
-          if [[ $PROFILE == static-x11 && $ARCH == x86_64-linux-musl ]]; then packages+=(xvfb xauth); fi
+          if [[ $ARCH == x86_64-linux-musl ]]; then packages+=(xvfb xauth); fi
           sudo apt-get install -y "${packages[@]}"
       - name: Install the published archive through the action
         uses: ./.musl-action
@@ -66,24 +64,23 @@ jobs:
         with:
           target_arch: ${{ matrix.suffix }}
           version: ${{ inputs.release_tag }}
-          profile: ${{ matrix.profile }}
+          profile: ${{ env.PROFILE }}
       - name: Verify warm archive cache
         uses: ./.musl-action
         id: warm
         with:
           target_arch: ${{ matrix.suffix }}
           version: ${{ steps.first.outputs.version }}
-          profile: ${{ matrix.profile }}
+          profile: ${{ env.PROFILE }}
           sha256: ${{ steps.first.outputs.sha256 }}
       - name: Verify action outputs and relocated static consumers
         env:
-          ARCH: ${{ matrix.target }}
           CC: ${{ steps.warm.outputs.CC }}
           CACHE_HIT: ${{ steps.warm.outputs.cache-hit }}
           VERSION: ${{ steps.warm.outputs.version }}
           DIGEST: ${{ steps.warm.outputs.sha256 }}
           REQUESTED: ${{ inputs.release_tag }}
-          PROFILE: ${{ matrix.profile }}
+          REQUIRE_X11: ${{ inputs.require_x11 }}
           INSTALLED_PROFILE: ${{ steps.warm.outputs.profile }}
         run: |
           test "$VERSION" = "$REQUESTED"
@@ -94,7 +91,8 @@ jobs:
           mv "$prefix" "$moved"
           TOOLCHAIN="$moved/gcc-musl" TARGET_PREFIX="$moved/$ARCH" \
             bash scripts/smoke.sh "$ARCH"
-          if [[ $PROFILE == static-x11 ]]; then
+          if [[ $REQUIRE_X11 == true || $PROFILE == static-x11 ||
+                -f $moved/$ARCH/lib/cmake/DyneX11/DyneX11Config.cmake ]]; then
             bash scripts/smoke-sdl-x11.sh "$ARCH" "$moved"
           fi
           revision=$(git -C .musl-action rev-parse HEAD)

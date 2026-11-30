@@ -153,10 +153,11 @@ Avena's C++17/thread/atomic and OpenSSL-compatible TLS dependencies are already
 bundled; see `docs/avena.md`. Its tests need host OpenSSL (set
 AVENA_OPENSSL_EXECUTABLE explicitly), not the target LibreSSL CLI.
 SDL 3.4.18, SDL_image 3.4.8, SDL_ttf 3.2.2, FreeType 2.15.0 and HarfBuzz 15.0.0
-provide the default software-rendering profile in `docs/sdl3.md`, with
-offscreen rendering and explicit `SDL_VIDEO_DRIVER=fbdev` for `/dev/fb0`.
-`SDL_PROFILE=static-x11` adds X11 windows and input through bundled static X.Org
-libraries with locale data in `share/X11/locale`. Both profiles use software rendering.
+provide the SDK's software-rendering features in `docs/sdl3.md`. The standard
+archive supports offscreen rendering, explicit `SDL_VIDEO_DRIVER=fbdev` for
+`/dev/fb0`, and X11 windows and input through bundled static X.Org libraries.
+X11 locale data lives in `share/X11/locale`. Local builds can use
+`SDL_PROFILE=headless` to omit X11.
 Image codecs are built in;
 FreeType uses target zlib but disables its reverse HarfBuzz dependency.
 HarfBuzz's FreeType/zlib CMake closure is patched and restored by
@@ -223,8 +224,8 @@ for explicitly selected Git inputs, with bounded retries, timeouts and SHA-256
 checks. Git and timeout are required when downloading such inputs.
 
 CI's compressed 2 GiB ccache snapshots are keyed by target, Alpine branch,
-build flavor and SDL profile. Static X11 jobs can seed their cache from the
-matching headless build. PRs can restore
+and build flavor. Jobs can restore snapshots from the former X11 builds.
+PRs can restore
 master caches; GitHub isolates PR-written caches to that PR, so they cannot warm
 master or other PRs. Master release builds restore master caches. Snapshots are
 not merged across jobs. No external remote cache service is configured.
@@ -275,11 +276,11 @@ production-Alpine/foreign-runtime validation limits.
 
 ## Release and website
 
-CI validates on PRs, master pushes and manual dispatch. Both profiles must pass
-build and smoke checks on all four targets before a master release.
+CI validates on PRs, master pushes and manual dispatch. The standard SDK must
+pass build and smoke checks on all four targets before a master release.
 Canonical tags are **vX.Y.Z**, using new_release_git_tag consistently.
 Conventional fix/feat/breaking commits drive patch/minor/major versions,
-independently of GCC/musl versions. Archive completeness and the eight-entry
+independently of GCC/musl versions. Archive completeness and the four-entry
 SHA256SUMS manifest are checked before tagging; the manifest does not hash itself.
 
 Publication stages a GitHub draft with assets, uploads the established filenames
@@ -352,7 +353,7 @@ the new downstream consumer job, which needs its version/digest inputs.
 The release workflow explicitly calls `action-consumer.yml` after publication;
 do not rely solely on a `release: published` trigger, because publication uses
 GITHUB_TOKEN. The consumer workflow also supports manual dispatch for existing
-public releases. It tests the published profiles on four targets, a warm
+public releases. It tests the standard SDK on four targets, a warm
 archive cache, relocation and static consumers, recording the exact action
 revision/tag/digest. For any
 claimed static-link failure, capture the archive digest, compiler path/version/
