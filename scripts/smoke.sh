@@ -63,7 +63,7 @@ cmake --build "$build/media" --parallel 2
 for binary in "$build/toolchain" "$build/static-pie" "$build/static-and-pie" \
     "$build/c" "$build/cpp" "$build/uuid/uuid-smoke" "$build/magic/magic-smoke" \
     "$build/dependencies/dependencies" "$build/dependencies/pkgconfig" \
-    "$build/dependencies/avena-dependencies" "$build/sdl/sdl" "$build/sdl/sdl-pkgconfig" \
+    "$build/dependencies/avena-dependencies" "$build/sdl/sdl" "$build/sdl/sdl-pkgconfig" "$build/sdl/sdl-fbdev" \
     "$build/curl/curl-pkgconfig" "$build/curl/curl-config" \
     "$build/imgui/imgui" "$build/imgui/imgui-pkgconfig" \
     "$build/readline/readline" "$build/readline/history" "$build/glib/glib-smoke" \
@@ -80,7 +80,7 @@ for binary in "$build/toolchain" "$build/static-pie" "$build/static-and-pie" \
     fi
 done
 for binary in "$build/static-pie" "$build/static-and-pie" "$build/uuid/uuid-smoke" "$build/magic/magic-smoke" \
-    "$build/dependencies/dependencies" "$build/dependencies/pkgconfig" "$build/sdl/sdl" "$build/sdl/sdl-pkgconfig" \
+    "$build/dependencies/dependencies" "$build/dependencies/pkgconfig" "$build/sdl/sdl" "$build/sdl/sdl-pkgconfig" "$build/sdl/sdl-fbdev" \
     "$build/imgui/imgui" "$build/imgui/imgui-pkgconfig" \
     "$build/readline/readline" "$build/readline/history" "$build/glib/glib-smoke" \
     "$build/media/svg" "$build/media/execinfo" "$build/media/alsa"; do

@@ -62,7 +62,9 @@ BOOST_VERSION := $(patsubst boost-%,%,$(BOOST))
 ZMQ_PATCHES := $(sort $(wildcard patches/$(ZMQ)/*.patch))
 HARFBUZZ_PATCHES := $(sort $(wildcard patches/$(HARFBUZZ)/*.patch))
 READLINE_PATCHES := $(sort $(wildcard patches/$(READLINE)/*.patch))
-LIBRARY_PATCHES := $(ZMQ_PATCHES) $(HARFBUZZ_PATCHES) $(READLINE_PATCHES)
+SDL_FBDEV_PATCH := patches/$(SDL)/fbdev.patch
+SDL_FBDEV_SOURCE := sdl-fbdev/SDL_fbdevvideo.c
+LIBRARY_PATCHES := $(ZMQ_PATCHES) $(HARFBUZZ_PATCHES) $(READLINE_PATCHES) $(SDL_FBDEV_PATCH)
 PACKAGE_CMAKE := $(sort $(wildcard cmake/*.cmake cmake/imgui/*))
 
 SDL_X11_FLAGS := -DSDL_X11=OFF
@@ -151,7 +153,7 @@ $(B)/config: FORCE
 	@mkdir -p "$(B)"
 	@set -e; { $(foreach key,ARCH T TOOLCHAIN CC CXX AR RANLIB CFLAGS CXXFLAGS LDFLAGS PACKAGES ARCHIVES CCACHE_LAUNCHER SDL_PROFILE,printf '%s\n' '$(key)=$($(key))';) \
 		sha256sum GNUmakefile media.mk ffmpeg.mk $(X11_RECIPE_INPUTS) "$(R)/settings.cmake" "$(CHECKSUMS)" "$(TOOLCHAIN)/bin/$(ARCH)-gcc"; \
-		$(foreach input,$(LIBRARY_PATCHES) $(PACKAGE_CMAKE) $(MEDIA_INPUTS),sha256sum "$(input)";) \
+		$(foreach input,$(LIBRARY_PATCHES) $(SDL_FBDEV_SOURCE) $(PACKAGE_CMAKE) $(MEDIA_INPUTS),sha256sum "$(input)";) \
 		if test "$(TOOLCHAIN)" = "$(R)/dyne/gcc-musl" && test -f "$(R)/build/toolchain/$(ARCH)/config"; then \
 			sha256sum "$(R)/build/toolchain/$(ARCH)/config"; \
 		fi; \
@@ -439,8 +441,15 @@ $(ZMQ_OUTPUTS) &: $(B)/$(ZMQ)/.patched $(GNUTLS_OUTPUTS) $(SODIUM_OUTPUTS)
 	mkdir -p "$(T)/share/licenses/zeromq"
 	cp "$(B)/$(ZMQ)/LICENSE" "$(T)/share/licenses/zeromq/"
 
-# Keep offscreen rendering and the same software-only feature set in both profiles.
-$(SDL_OUTPUTS) &: $(B)/$(SDL)/.extracted $(SDL_X11_INPUTS)
+$(B)/$(SDL)/.fbdev-patched: $(B)/$(SDL)/.extracted
+	install -Dm644 "$(SDL_FBDEV_SOURCE)" "$(B)/$(SDL)/src/video/fbdev/SDL_fbdevvideo.c"
+	@if ! patch -d "$(B)/$(SDL)" --dry-run --force --reverse --fuzz=0 -p1 < "$(SDL_FBDEV_PATCH)" >/dev/null 2>&1; then \
+		patch -d "$(B)/$(SDL)" --batch --forward --fuzz=0 -p1 < "$(SDL_FBDEV_PATCH)"; \
+	fi
+	touch "$@"
+
+# Keep offscreen and direct framebuffer rendering in both profiles.
+$(SDL_OUTPUTS) &: $(B)/$(SDL)/.fbdev-patched $(SDL_X11_INPUTS)
 	$(CACHE_ENV) cmake -S "$(B)/$(SDL)" -B "$(B)/$(SDL)/build" $(CMAKE_FLAGS) \
 		-DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_LIBDIR=lib -DCMAKE_POSITION_INDEPENDENT_CODE=ON \
 		-DSDL_SHARED=OFF -DSDL_STATIC=ON -DSDL_RELOCATABLE=ON -DSDL_DEPS_SHARED=OFF \
