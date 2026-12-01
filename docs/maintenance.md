@@ -26,6 +26,15 @@ and `make smoke` before its archive is uploaded. A failure does not cancel other
 targets, so their results remain available. Build output and configure logs are
 retained as artifacts for 90 days, including failed builds.
 
+## Source archive caching
+
+The shared source job fetches the compiler and library archives for all four
+targets and verifies them against `sources.sha256`. Its GitHub Actions cache
+key covers the pinned source manifests and the fetch recipes. The build jobs
+restore the same cache and verify their selected archives again inside Alpine.
+If a cache entry is unavailable, the build's fetch step uses the pinned
+upstream URLs for missing archives.
+
 ## Compiler caching
 
 CI keeps a separate compressed 2 GiB cache for each target, Alpine branch,
