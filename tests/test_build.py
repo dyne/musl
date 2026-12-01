@@ -47,9 +47,9 @@ class Downloads(Workspace):
         class Handler(http.server.BaseHTTPRequestHandler):
             def do_GET(self):
                 requests.append(self.path)
-                if self.path == "/release":
+                if "/releases/download/" in self.path:
                     self.send_response(302)
-                    asset = "/fresh-asset" if self.headers.get("Cache-Control") == "no-cache" else "/stale-asset"
+                    asset = "/fresh-asset" if "?source_retry=" in self.path else "/stale-asset"
                     self.send_header("Location", asset)
                     self.end_headers()
                     return
@@ -100,8 +100,11 @@ class Downloads(Workspace):
         self.assertEqual(list(self.dest.parent.glob("*.tmp.*")), [])
 
     def test_http_618_refetches_the_release_redirect(self):
-        self.ok(self.download("/release"))
-        self.assertEqual(self.requests, ["/release", "/stale-asset", "/release", "/fresh-asset"])
+        release = "/project/source/releases/download/v1/source.tar.gz"
+        self.ok(self.download(release))
+        self.assertEqual(self.requests[:2], [release, "/stale-asset"])
+        self.assertRegex(self.requests[2], rf"^{re.escape(release)}\?source_retry=[A-Za-z0-9]+$")
+        self.assertEqual(self.requests[3:], ["/fresh-asset"])
         self.assertEqual(self.dest.read_bytes(), self.payload)
 
     def test_repeated_http_618_fails_after_one_retry(self):
