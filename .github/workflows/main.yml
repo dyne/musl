@@ -35,9 +35,44 @@ jobs:
           make test
           shellcheck prepare.sh scripts/*.sh
 
+  sources:
+    name: Fetch and verify shared sources
+    needs: checks
+    runs-on: ubuntu-24.04
+    outputs:
+      cache_key: ${{ steps.archives.outputs.cache-primary-key }}
+    steps:
+      - uses: actions/checkout@v6
+      - name: Restore source archives
+        id: archives
+        uses: actions/cache/restore@v4
+        with:
+          path: |
+            gcc-musl/sources/*.tar.*
+            gcc-musl/sources/config.sub
+            .cache/sources
+          key: source-archives-v1-${{ hashFiles('sources.sha256', 'sources.urls', '.github/workflows/main.yml', 'gcc-musl/Makefile', 'libs/GNUmakefile', 'libs/*.mk') }}
+      - name: Fetch and verify compiler and library sources
+        shell: bash
+        run: |
+          set -euo pipefail
+          make -C gcc-musl fetch-sources
+          for target in x86_64-linux-musl arm-linux-musleabihf riscv64-linux-musl aarch64-linux-musl; do
+            make -C libs fetch ARCH="$target" RUST_HOST=x86_64-unknown-linux-musl
+          done
+      - name: Save verified source archives
+        if: steps.archives.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            gcc-musl/sources/*.tar.*
+            gcc-musl/sources/config.sub
+            .cache/sources
+          key: ${{ steps.archives.outputs.cache-primary-key }}
+
   gcc-musl-build:
     name: Build and validate ${{ matrix.target }}
-    needs: checks
+    needs: sources
     runs-on: ubuntu-24.04
     strategy:
       fail-fast: false
@@ -64,6 +99,14 @@ jobs:
       XZ_OPT: -9e -T0
     steps:
       - uses: actions/checkout@v6
+      - name: Restore shared source archives
+        uses: actions/cache/restore@v4
+        with:
+          path: |
+            gcc-musl/sources/*.tar.*
+            gcc-musl/sources/config.sub
+            .cache/sources
+          key: ${{ needs.sources.outputs.cache_key }}
       - name: Prepare shared ccache directory
         run: |
           mkdir -p "$CCACHE_DIR"
