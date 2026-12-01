@@ -6,7 +6,7 @@ their limits.
 ## Validation
 
 The offline regression suite needs Python 3, PyYAML, GNU Make 4.3 or newer,
-curl, Git, CMake, host C/C++ compilers, file, and standard GNU utilities.
+aria2, Git, CMake, host C/C++ compilers, file, and standard GNU utilities.
 Install host ccache to exercise the real cache-hit regression (CI requires it);
 `CCACHE_TEST_BINARY=/absolute/path/to/ccache make test` can select another binary:
 
@@ -29,7 +29,8 @@ retained as artifacts for 90 days, including failed builds.
 ## Source archive caching
 
 The shared source job fetches the compiler and library archives for all four
-targets and verifies them against `sources.sha256`. Its GitHub Actions cache
+targets and verifies them against `sources.sha256` and librsvg's `Cargo.lock`.
+Its GitHub Actions cache
 key covers the pinned source manifests and the fetch recipes. The build jobs
 restore the same cache and verify their selected archives again inside Alpine.
 If a cache entry is unavailable, the build's fetch step uses the pinned
@@ -180,8 +181,10 @@ toolchain release as appropriate, then rerun validation.
 
 ## Sources and package changes
 
-`sources.urls` records one exact upstream URL per manifest key. Compiler
-and library Make rules always resolve their downloads through this manifest.
+`sources.urls` records a key, its canonical origin URL, and any additional
+HTTPS mirrors. Add a mirror only after its archive matches the existing
+SHA-256 pin in `sources.sha256`. aria2 receives the full list and uses it to
+recover from unavailable endpoints.
 Packages use official release archives; config.sub comes from
 [GNU Gnulib's upstream mirror](https://github.com/coreutils/gnulib/blob/52b0cbbc7bc3be8137ea0a71be48f62d68aa98ff/build-aux/config.sub)
 at immutable commit `52b0cbbc7bc3be8137ea0a71be48f62d68aa98ff` using its raw
@@ -201,23 +204,28 @@ repository and reads the blob. Git and `timeout` are required for fresh
 Git inputs. Fetches have a 120-second limit and at most three attempts; revision,
 file type and SHA-256 are checked before publishing. Temporary state is removed
 on failure. Use a full commit, not a branch/tag or abbreviated revision.
-The config.sub routing change does not change the helper or any package version.
-There is no source-mirror upload
-prerequisite, source-cache service dependency or fallback on HTTP/integrity errors.
+The config.sub routing uses the same pinned bytes as before. Each published SDK
+release includes `SOURCE-ARCHIVES.tsv` with the filename, canonical origin URL,
+and SHA-256 of every source input selected for the four release builds. The URL
+identifies the pinned upstream source even when CI fetched the bytes from a
+mirror or restored them from its verified cache. The manifest includes the
+registry archives in librsvg's upstream `Cargo.lock`.
 
 The old `SOURCES_URL` mirror override has been removed; setting it no longer
 changes build downloads. For a test fixture or deliberately managed source
 location, supply a complete `SOURCE_URLS=/absolute/path/to/urls` manifest instead;
 the committed checksums still apply. Local caches are retained and reverified,
 so repeat builds do not redownload intact inputs. These cache directories are
-local build state, separate from the removed remote source-cache dependency.
+local build state, separate from the GitHub Actions source cache.
 
 `scripts/download.sh` accepts URL, destination, SHA-256 manifest, optionally
 a manifest key and URL manifest. An empty URL selects the key from the URL
-manifest; an explicit URL takes precedence. Existing files are verified on each build; corrupt caches fail
+manifest. An explicit URL takes precedence. Existing files are verified on each build; corrupt caches fail
 closed. Remove only the identified corrupt cache entry before retrying. New
-downloads go into a private temporary file beside the destination and are moved
-into place only after transport success and checksum verification.
+downloads use aria2 with bounded retries in a private directory beside the
+destination. A file is moved into place only after SHA-256 verification.
+The librsvg build extracts verified `.crate` archives from
+`.cache/sources/crates/` and uses Cargo's directory source in offline mode.
 
 Compiler downloads use `gcc-musl/sources/`; library downloads use
 `.cache/sources/`. `gcc-musl/sources/GNUmakefile` delegates to the compiler's
@@ -283,10 +291,10 @@ builds. Update the media package and Rust pins in `libs/media.mk` and the
 source manifests together. The Rust compiler, Cargo, target standard library,
 and cargo-c are build tools. Only the Rust unwind archive required by
 librsvg's static C interface is installed separately in the SDK.
-`cargo fetch --locked` reads the checked-in registry checksums in the verified
-librsvg release's `Cargo.lock` and populates `.cache/cargo`. The compile and
-install steps run Cargo offline. Set `CARGO_NET_OFFLINE=true` to require a
-populated crate cache when rebuilding.
+`make -C libs fetch-crates` downloads and verifies every registry crate in
+the upstream librsvg release's `Cargo.lock` using aria2. The build rechecks the
+cached archives and extracts a vendor directory for each target's offline
+Cargo build.
 
 ### Repeatable upstream update procedure
 
@@ -302,7 +310,7 @@ populated crate cache when rebuilding.
    ```
 
 2. Follow the actual release download links. Download into an ignored staging
-   directory using `curl --fail --location --output <temporary> <exact-url>`.
+   directory using `aria2c --dir=<staging-dir> --out=<filename> <exact-url>`.
    Compare published hashes or verify release signatures against upstream key
    fingerprints where available, then compute `sha256sum` of those exact bytes.
    Record the verification method and any signature-verification limitation.

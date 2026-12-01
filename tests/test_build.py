@@ -49,7 +49,7 @@ class Downloads(Workspace):
                 requests.append(self.path)
                 if "/releases/download/" in self.path:
                     self.send_response(302)
-                    asset = "/fresh-asset" if "?source_retry=" in self.path else "/stale-asset"
+                    asset = "/fresh-asset" if "?source_request=" in self.path else "/stale-asset"
                     self.send_header("Location", asset)
                     self.end_headers()
                     return
@@ -99,17 +99,16 @@ class Downloads(Workspace):
         self.assertFalse(self.dest.exists())
         self.assertEqual(list(self.dest.parent.glob("*.tmp.*")), [])
 
-    def test_http_618_refetches_the_release_redirect(self):
+    def test_release_download_requests_a_fresh_redirect(self):
         release = "/project/source/releases/download/v1/source.tar.gz"
         self.ok(self.download(release))
-        self.assertEqual(self.requests[:2], [release, "/stale-asset"])
-        self.assertRegex(self.requests[2], rf"^{re.escape(release)}\?source_retry=[A-Za-z0-9]+$")
-        self.assertEqual(self.requests[3:], ["/fresh-asset"])
+        self.assertRegex(self.requests[0], rf"^{re.escape(release)}\?source_request=[A-Za-z0-9]+$")
+        self.assertEqual(self.requests[1:], ["/fresh-asset"])
         self.assertEqual(self.dest.read_bytes(), self.payload)
 
-    def test_repeated_http_618_fails_after_one_retry(self):
+    def test_failed_release_download_does_not_publish_a_file(self):
         self.assertNotEqual(self.download("/stale-asset").returncode, 0)
-        self.assertEqual(self.requests, ["/stale-asset", "/stale-asset"])
+        self.assertTrue(self.requests)
         self.assertFalse(self.dest.exists())
         self.assertEqual(list(self.dest.parent.glob("*.tmp.*")), [])
 
@@ -137,6 +136,15 @@ class Downloads(Workspace):
         self.ok(run("sh", str(ROOT / "scripts/download.sh"), base + "/source",
                     str(self.dest), str(self.manifest), "source.tar.gz", str(self.work / "absent")))
 
+    def test_failed_origin_download_falls_back_to_pinned_mirror(self):
+        urls = self.work / "sources.urls"
+        base = f"http://127.0.0.1:{self.server.server_port}"
+        urls.write_text(f"source.tar.gz {base}/missing {base}/source\n")
+        self.ok(run("sh", str(ROOT / "scripts/download.sh"), "", str(self.dest),
+                    str(self.manifest), "source.tar.gz", str(urls)))
+        self.assertEqual(self.requests, ["/missing", "/source"])
+        self.assertEqual(self.dest.read_bytes(), self.payload)
+
     def test_missing_duplicate_or_invalid_url_fails_closed(self):
         urls = self.work / "sources.urls"
         for entries in ["", "source.tar.gz file:///etc/passwd\n",
@@ -157,7 +165,7 @@ class Downloads(Workspace):
             shutil.copy(ROOT / "libs" / makefile, self.work / "libs")
         shutil.copytree(ROOT / "gcc-musl/hashes", self.work / "gcc-musl/hashes")
         shutil.copytree(ROOT / "scripts", self.work / "scripts")
-        pins = dict(line.split() for line in (ROOT / "sources.urls").read_text().splitlines())
+        pins = dict(line.split()[:2] for line in (ROOT / "sources.urls").read_text().splitlines())
         names = list(pins)
         digest = hashlib.sha256(self.payload).hexdigest()
         self.manifest.write_text("".join(f"{digest}  {name}\n" for name in names))
@@ -184,6 +192,43 @@ class Downloads(Workspace):
         for args in fetches:
             self.ok(run("make", *args, "SOURCES_URL=" + base + "/missing", cwd=self.work))
         self.assertEqual(self.requests, before)  # Verified local cache needs no network.
+
+
+class CargoSources(Workspace):
+    def test_locked_crate_is_listed_vendored_and_reverified(self):
+        crate_cache = self.work / "crates"
+        crate_cache.mkdir()
+        crate = crate_cache / "fixture-1.0.0.crate"
+        crate_toml = b'[package]\nname = "fixture"\nversion = "1.0.0"\n'
+        with tarfile.open(crate, "w:gz") as archive:
+            member = tarfile.TarInfo("fixture-1.0.0/Cargo.toml")
+            member.size = len(crate_toml)
+            archive.addfile(member, io.BytesIO(crate_toml))
+        digest = hashlib.sha256(crate.read_bytes()).hexdigest()
+        lock = (
+            'version = 4\n[[package]]\nname = "fixture"\nversion = "1.0.0"\n'
+            'source = "registry+https://github.com/rust-lang/crates.io-index"\n'
+            f'checksum = "{digest}"\n'
+        ).encode()
+        bundle = self.work / "librsvg-fixture.tar.xz"
+        with tarfile.open(bundle, "w:xz") as archive:
+            member = tarfile.TarInfo("librsvg-fixture/Cargo.lock")
+            member.size = len(lock)
+            archive.addfile(member, io.BytesIO(lock))
+
+        args = ("python3", str(ROOT / "scripts/cargo-sources.py"), bundle, crate_cache)
+        cargo_home = self.work / "cargo"
+        self.ok(run(*args))
+        self.assertEqual(self.ok(run(*args, "--list")).stdout.strip().split("\t"),
+                         [crate.name, f"https://static.crates.io/crates/fixture/{crate.name}", digest])
+        self.ok(run(*args, "--vendor", cargo_home))
+        self.assertIn("offline = true", (cargo_home / "config.toml").read_text())
+        vendored = cargo_home / "vendor/fixture-1.0.0"
+        self.assertEqual((vendored / "Cargo.toml").read_bytes(), crate_toml)
+        self.assertEqual(json.loads((vendored / ".cargo-checksum.json").read_text())["package"], digest)
+        crate.write_bytes(b"corrupt")
+        self.assertNotEqual(run(*args, "--vendor", cargo_home).returncode, 0)
+        self.assertEqual((vendored / "Cargo.toml").read_bytes(), crate_toml)
 
 
 class LibraryBuilds(Workspace):
@@ -222,6 +267,11 @@ class LibraryBuilds(Workspace):
                 member = tarfile.TarInfo(name.split(".tar.")[0] + "/input")
                 member.size = len(content)
                 archive.addfile(member, io.BytesIO(content))
+                if name.startswith("librsvg-"):
+                    lock = b"version = 4\npackage = []\n"
+                    member = tarfile.TarInfo(name.split(".tar.")[0] + "/Cargo.lock")
+                    member.size = len(lock)
+                    archive.addfile(member, io.BytesIO(lock))
             manifest.append(hashlib.sha256((cache / name).read_bytes()).hexdigest() + "  " + name)
         (self.work / "sources.sha256").write_text("\n".join(manifest) + "\n")
         compiler = self.work / "dyne/gcc-musl/bin"
@@ -488,13 +538,17 @@ class ToolchainState(Workspace):
     def test_selected_sources_have_unique_urls_digests_and_compiler_catalog_entries(self):
         digests = {name: digest for digest, name in
                    (line.split() for line in (ROOT / "sources.sha256").read_text().splitlines())}
-        urls = dict(line.split() for line in (ROOT / "sources.urls").read_text().splitlines())
+        urls = {key: locations for key, *locations in
+                map(str.split, (ROOT / "sources.urls").read_text().splitlines())}
         self.assertEqual(len(digests), len((ROOT / "sources.sha256").read_text().splitlines()))
         self.assertEqual(len(urls), len((ROOT / "sources.urls").read_text().splitlines()))
         self.assertEqual(set(urls), set(digests))
         self.assertTrue(all(re.fullmatch(r"[0-9a-f]{64}", digest) for digest in digests.values()))
-        self.assertTrue(all(url.startswith(("https://", "git+https://")) for url in urls.values()))
-        self.assertTrue(all("files.dyne.org" not in url for url in urls.values()))
+        for locations in urls.values():
+            self.assertTrue(locations)
+            self.assertEqual(len(locations), len(set(locations)))
+            self.assertTrue(all(url.startswith(("https://", "git+https://")) for url in locations))
+            self.assertTrue(all("files.dyne.org" not in url for url in locations))
         probe = self.work / "sources.mk"
         probe.write_text('show-sources:\n\t@printf "%s\\n" $(ARCHIVES) config.sub.$(CONFIG_SUB_REV)\n')
         for flavor in ["static-small", "shared-optim"]:
@@ -671,7 +725,23 @@ class Release(Workspace):
 
     def test_draft_assets_can_be_retried(self):
         self.ok(self.publication_step("true"))
-        self.assertIn("release upload v1.2.3", (self.work / "operations").read_text())
+        operations = (self.work / "operations").read_text()
+        self.assertIn("release upload v1.2.3", operations)
+        self.assertIn("release/SOURCE-ARCHIVES.tsv", operations)
+
+    def test_source_manifest_uses_canonical_urls_and_exact_filenames(self):
+        script = ROOT / "scripts/source-manifest.py"
+        result = subprocess.run(["python3", script],
+                                input="gcc-16.2.0.tar.xz\nconfig.sub.3d5db9ebe860\ngcc-16.2.0.tar.xz\n",
+                                text=True, capture_output=True, check=True)
+        rows = [line.split("\t") for line in result.stdout.splitlines()]
+        self.assertEqual([row[0] for row in rows], ["config.sub", "gcc-16.2.0.tar.xz"])
+        self.assertEqual(rows[1][1], "https://gcc.gnu.org/pub/gcc/releases/gcc-16.2.0/gcc-16.2.0.tar.xz")
+        for _, _, digest in rows:
+            self.assertRegex(digest, r"^[0-9a-f]{64}$")
+        unknown = subprocess.run(["python3", script], input="unlisted.tar.gz\n", text=True, capture_output=True)
+        self.assertNotEqual(unknown.returncode, 0)
+        self.assertIn("Missing source provenance", unknown.stderr)
 
     def test_archive_rejects_missing_layout_shared_libraries_and_path_traversal(self):
         spec = importlib.util.spec_from_file_location("check_archive", ROOT / "scripts/check-archive.py")

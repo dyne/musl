@@ -38,10 +38,13 @@ SRC_DIRS = gcc-$(GCC_VER) binutils-$(BINUTILS_VER) musl-$(MUSL_VER) \
 	$(if $(ISL_VER),isl-$(ISL_VER)) \
 	$(if $(LINUX_VER),linux-$(LINUX_VER))
 
-.PHONY: all install fetch-sources print-config clean distclean
+.PHONY: all install fetch-sources print-source-keys print-config clean distclean
 all: fetch-sources
 
 ARCHIVES = $(foreach dir,$(filter-out musl-git-%,$(SRC_DIRS)),$(notdir $(patsubst %.sha1,%,$(wildcard hashes/$(dir).tar.*.sha1))))
+print-source-keys:
+	@printf '%s\n' $(ARCHIVES) config.sub.$(CONFIG_SUB_REV)
+
 fetch-sources:
 	@set -e; for archive in $(ARCHIVES); do \
 		if [ "$(SOURCES)" != sources ] && [ ! -f "$(SOURCES)/$$archive" ]; then \

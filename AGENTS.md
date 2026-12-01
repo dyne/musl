@@ -198,17 +198,18 @@ upstream fixes for CVE-2026-107891, CVE-2026-40200 and CVE-2026-6042.
 Read `gcc-musl/patches/README.md` for the patch-port record, and update docs.
 There is no download_from_dyne.sh and no second explicit source manifest.
 
-Every selected input comes directly from its upstream project using exact URLs
-in `sources.urls`: official release archives for packages and GNU Gnulib's
-upstream mirror for config.sub, with unchanged GNU config revision
-`3d5db9ebe860`. The old `SOURCES_URL` source-mirror
-override has been removed and is ignored. No build input depends on Dyne's
-source cache. There is no automatic version selection or mirror fallback.
+Each `sources.urls` row records the canonical upstream URL followed by any
+verified mirrors for the same SHA-256 pin. aria2 receives every listed HTTP
+location for the selected file. GNU config revision `3d5db9ebe860` remains
+pinned through its immutable Gnulib blob. The old `SOURCES_URL` override is
+ignored. Build sources are selected from the committed pins.
 Local verified download caches remain available for repeat and offline builds.
 All selected compiler inputs and library caches are SHA-256 checked on builds.
 For librsvg's Cargo dependencies, the verified upstream `Cargo.lock` pins
-the registry versions and checksums. The SDK build fetches these crates with
-`--locked` and compiles offline.
+the registry versions and checksums. aria2 fetches the locked crates, and the
+SDK builds librsvg offline from a local vendor directory.
+CI publishes `SOURCE-ARCHIVES.tsv` beside each release's SDK archives, using the
+canonical URL and SHA-256 for each downloaded build input.
 New downloads fail on HTTP errors and publish only after verification. Corrupt
 existing inputs fail closed; remove the identified entry before retrying.
 An external SOURCES path must already contain all inputs and is treated as
@@ -254,7 +255,7 @@ directories, and copies README.txt/settings.cmake. Python 3 normalizes library
 metadata in `scripts/relocate-metadata.py` before packaging. Keep that helper and
 `tests/curl/` synchronized with the compatibility copies in dyne/musl-action.
 
-Run `make test` (Python 3 + PyYAML, Make >=4.3, curl, Git, CMake, cc/c++ and file) and
+Run `make test` (Python 3.11+ with PyYAML, Make >=4.3, aria2, Git, CMake, cc/c++ and file) and
 `shellcheck prepare.sh scripts/*.sh` for changed automation. The offline suite
 checks cache failure paths, real Make rebuild/order behavior, cleanup, CMake,
 preparation, checksums and tag identity. Install host ccache for the actual

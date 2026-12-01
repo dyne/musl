@@ -30,17 +30,31 @@ if [ -e "$destination" ]; then
 fi
 if [ -z "$url" ]; then
     url_manifest=${5:?An empty URL requires a URL manifest}
-    url=$(awk -v key="$key" '$1 == key { url=$2; count++ } END {
-        if (count != 1 || url !~ /^(https?|git\+https):\/\//) exit 1;
-        print url
+    urls=$(awk -v key="$key" '$1 == key {
+        count++
+        if (NF < 2) exit 1;
+        if ($2 ~ /^git\+https:\/\// && NF != 2) exit 1;
+        for (i = 2; i <= NF; i++) {
+            if ($i !~ /^https?:\/\// && !(i == 2 && $i ~ /^git\+https:\/\//)) exit 1;
+            print $i
+        }
+    } END {
+        if (count != 1) exit 1;
     }' "$url_manifest") || { echo "Missing or invalid source URL entry: $key" >&2; exit 1; }
+    # URL lists use whitespace separators. Disable pathname expansion.
+    set -f
+    # shellcheck disable=SC2086
+    set -- $urls
+    set +f
+else
+    set -- "$url"
 fi
+url=$1
 mkdir -p "$(dirname "$destination")"
-temporary=$(mktemp "$destination.tmp.XXXXXX")
-git_temporary=
+temporary_dir=$(mktemp -d "$destination.tmp.XXXXXX")
+temporary="$temporary_dir/source"
 cleanup() {
-    rm -f "$temporary"
-    if [ -n "$git_temporary" ]; then rm -rf "$git_temporary"; fi
+    rm -rf "$temporary_dir"
 }
 trap cleanup EXIT
 trap 'exit 130' INT
@@ -63,7 +77,7 @@ case "$url" in
         esac
         command -v git >/dev/null
         command -v timeout >/dev/null
-        git_temporary=$(mktemp -d "$destination.git.XXXXXX")
+        git_temporary="$temporary_dir/git"
         git init --bare --quiet "$git_temporary"
         attempt=1
         until GIT_TERMINAL_PROMPT=0 timeout 120 git -C "$git_temporary" \
@@ -79,25 +93,29 @@ case "$url" in
         git -C "$git_temporary" cat-file blob "$revision:$source_path" > "$temporary"
         ;;
     *)
-        fetch_http() {
-            curl --fail --location --silent --show-error --retry 3 --connect-timeout 20 \
-                --max-time 600 --output "$temporary" --write-out '%{http_code}' "$@" -- "$url"
-        }
-        http_status=$(fetch_http) || {
-            status=$?
-            if [ "$http_status" != 618 ]; then
-                echo "Source download failed: $key" >&2
-                exit "$status"
-            fi
-            echo "Retrying source download after HTTP 618: $key" >&2
-            set -- --retry 0 --header 'Cache-Control: no-cache'
-            case "$url" in
+        command -v aria2c >/dev/null || { echo "aria2c is required to download $key" >&2; exit 1; }
+        # A unique query on GitHub release URLs avoids a cached, expired signed redirect.
+        for source do
+            shift
+            case "$source" in
                 */releases/download/*)
-                    # Request a fresh redirect if a cache served an expired signed asset URL.
-                    set -- "$@" --get --data-urlencode "source_retry=${temporary##*.}"
+                    separator='?'
+                    case "$source" in *\?*) separator='&';; esac
+                    source="${source}${separator}source_request=${temporary_dir##*.}"
                     ;;
             esac
-            fetch_http "$@" >/dev/null
+            set -- "$@" "$source"
+        done
+        timeout 900 aria2c --no-conf --dir="$temporary_dir" --out=source \
+            --continue=true --always-resume=false --max-resume-failure-tries=1 \
+            --auto-file-renaming=false --file-allocation=none \
+            --max-tries=4 --retry-wait=3 --connect-timeout=20 --timeout=45 \
+            --uri-selector=inorder --split=1 --summary-interval=0 --download-result=hide --console-log-level=error \
+            --follow-torrent=false --follow-metalink=false \
+            --check-integrity=true --checksum="sha-256=$expected" -- "$@" || {
+                status=$?
+                echo "Source download failed: $key" >&2
+                exit "$status"
         }
         ;;
 esac

@@ -85,10 +85,10 @@ option(FORCE_STATIC "Force linker flags to build static executables (may fix or 
 
 ## Source components
 
-Exact release URLs are recorded in [sources.urls](https://github.com/dyne/musl/blob/master/sources.urls).
-All build inputs download directly from their upstream projects: official
-release archives for packages and a pinned GNU repository revision for config.sub.
-Builds do not use Dyne's source cache or fall back to a source mirror.
+aria2 downloads the pinned source archives using the origin and verified
+mirror URLs. Each SDK release ships `SOURCE-ARCHIVES.tsv` with the filename,
+canonical source URL, and SHA-256 of each input, including librsvg's locked
+Cargo crates. [Source URLs](https://github.com/dyne/musl/blob/master/sources.urls)
 
 The source configuration includes `binutils-2.47.tar.xz`, `gcc-16.2.0.tar.xz`, `gmp-6.3.0.tar.xz`, `linux-7.3.1.tar.xz` (userspace headers), `mpc-1.4.1.tar.xz`, `mpfr-4.2.2.tar.xz`, and `musl-1.2.6.tar.gz`.
 
