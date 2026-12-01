@@ -720,7 +720,12 @@ class Release(Workspace):
         workflow = yaml.load((ROOT / ".github/workflows/main.yml").read_text(), Loader=yaml.BaseLoader)
         jobs = workflow["jobs"]
         self.assertIn("pull_request", workflow["on"])
-        self.assertEqual(jobs["gcc-musl-build"]["needs"], "checks")
+        self.assertEqual(jobs["sources"]["needs"], "checks")
+        self.assertEqual(jobs["gcc-musl-build"]["needs"], "sources")
+        fetch_sources = next(step["run"] for step in jobs["sources"]["steps"]
+                             if step.get("name") == "Fetch and verify compiler and library sources")
+        for target in jobs["gcc-musl-build"]["strategy"]["matrix"]["include"]:
+            self.assertIn(target["target"], fetch_sources)
         self.assertNotIn("if", jobs["gcc-musl-build"])
         self.assertIn("gcc-musl-build", jobs["release"]["needs"])
         self.assertFalse(any("delete-tag" in json.dumps(job) for job in jobs.values()))
