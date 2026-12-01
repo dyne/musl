@@ -47,24 +47,11 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y aria2
-      - name: Restore source archives
-        id: archives
-        uses: actions/cache/restore@v4
-        with:
-          path: |
-            gcc-musl/sources/*.tar.*
-            gcc-musl/sources/config.sub
-            .cache/sources
-          key: source-archives-v3-${{ hashFiles('sources.sha256', 'sources.urls', '.github/workflows/main.yml', 'gcc-musl/Makefile', 'libs/GNUmakefile', 'libs/*.mk') }}
-      - name: Fetch and verify compiler and library sources
+      - name: Resolve selected source archive inventory
         shell: bash
         run: |
           set -euo pipefail
           targets=(x86_64-linux-musl arm-linux-musleabihf riscv64-linux-musl aarch64-linux-musl)
-          make -C gcc-musl fetch-sources
-          for target in "${targets[@]}"; do
-            make -C libs fetch ARCH="$target"
-          done
           {
             printf 'filename\torigin_url\tsha256\n'
             {
@@ -74,6 +61,24 @@ jobs:
               done
             } | python3 scripts/source-manifest.py
           } > SOURCE-ARCHIVES.tsv
+      - name: Restore source archives
+        id: archives
+        uses: actions/cache/restore@v4
+        with:
+          path: |
+            gcc-musl/sources/*.tar.*
+            gcc-musl/sources/config.sub
+            .cache/sources
+          key: source-archives-v4-${{ hashFiles('sources.sha256', 'sources.urls', 'SOURCE-ARCHIVES.tsv') }}
+      - name: Fetch and verify compiler and library sources
+        shell: bash
+        run: |
+          set -euo pipefail
+          targets=(x86_64-linux-musl arm-linux-musleabihf riscv64-linux-musl aarch64-linux-musl)
+          make -C gcc-musl fetch-sources
+          for target in "${targets[@]}"; do
+            make -C libs fetch ARCH="$target"
+          done
       - uses: actions/upload-artifact@v6
         with:
           name: source-archive-manifest
@@ -129,11 +134,18 @@ jobs:
       - name: Prepare shared ccache directory
         run: |
           mkdir -p "$CCACHE_DIR"
-      - uses: hendrikmuhs/ccache-action@v1.2
+      - name: Restore compiler cache
+        id: compiler-cache
+        uses: actions/cache/restore@v4
+        env:
+          CCACHE_KEY_PREFIX: ccache-v2-${{ runner.os }}-${{ env.ALPINE_BRANCH }}-${{ env.BUILD_FLAVOR }}-${{ matrix.target }}
         with:
-          key: v2-${{ runner.os }}-${{ env.ALPINE_BRANCH }}-${{ env.BUILD_FLAVOR }}-${{ matrix.target }}
-          restore-keys: static-x11-v2-${{ runner.os }}-${{ env.ALPINE_BRANCH }}-${{ env.BUILD_FLAVOR }}-${{ matrix.target }}
-          max-size: 2G
+          path: ${{ env.CCACHE_DIR }}
+          # A PR keeps one immutable snapshot per target for its reruns.
+          key: ${{ github.event_name == 'pull_request' && format('{0}-pr-{1}', env.CCACHE_KEY_PREFIX, github.event.pull_request.number) || format('{0}-{1}-{2}', env.CCACHE_KEY_PREFIX, github.run_id, github.run_attempt) }}
+          restore-keys: |
+            ${{ env.CCACHE_KEY_PREFIX }}-
+            ccache-static-x11-v2-${{ runner.os }}-${{ env.ALPINE_BRANCH }}-${{ env.BUILD_FLAVOR }}-${{ matrix.target }}-
       - name: Build pinned Alpine chroot
         run: sudo make chroot ALPINE_BRANCH="$ALPINE_BRANCH"
       - name: Verify ccache configuration inside Alpine
@@ -144,6 +156,7 @@ jobs:
             test "$CCACHE_DIR" = "$PWD/.cache/ccache"
             test "$(ccache --get-config compiler_check)" = content
             ccache --show-config
+            ccache --zero-stats
           '
       - name: Fetch verified upstream sources
         shell: bash
@@ -159,6 +172,7 @@ jobs:
           mkdir -p test-results
           /alpine/enter-chroot make prepare BUILD_FLAVOR="$BUILD_FLAVOR" 2>&1 | tee test-results/build.log
       - name: Verify bootstrap C and C++ cache hits
+        id: cache-probe
         shell: bash
         run: |
           set -euo pipefail
@@ -191,6 +205,7 @@ jobs:
           path: dyne-gcc-musl-${{ env.OUTPUT_SUFFIX }}.tar.xz
           if-no-files-found: error
       - name: Report cache statistics and restore runner ownership
+        id: cache-stats
         if: always()
         shell: bash
         run: |
@@ -204,6 +219,16 @@ jobs:
             sudo chown -R "$(id -u):$(id -g)" "$CCACHE_DIR"
           fi
           exit "$status"
+      - name: Save compiler cache
+        if: >-
+          !cancelled() &&
+          steps.cache-probe.outcome == 'success' &&
+          steps.cache-stats.outcome == 'success' &&
+          steps.compiler-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: ${{ env.CCACHE_DIR }}
+          key: ${{ steps.compiler-cache.outputs.cache-primary-key }}
       - name: Stage configure logs for artifact upload
         if: always()
         shell: bash

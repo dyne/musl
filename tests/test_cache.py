@@ -187,17 +187,72 @@ class ChrootCache(Workspace):
         self.assertEqual(values["CI"], "true")
         self.assertNotIn("DONT_FORWARD_THIS", values)
 
-    def test_ci_cache_keys_are_per_target_and_stable_across_commits(self):
+
+class WorkflowCache(Workspace):
+    def setUp(self):
+        super().setUp()
         import yaml
-        workflow = yaml.load((ROOT / ".github/workflows/main.yml").read_text(), Loader=yaml.BaseLoader)
-        job = workflow["jobs"]["gcc-musl-build"]
-        step = next(s for s in job["steps"] if s.get("uses", "").startswith("hendrikmuhs/ccache-action@"))
-        key = step["with"]["key"]
-        self.assertIn("matrix.target", key)
-        self.assertIn("env.ALPINE_BRANCH", key)
-        self.assertIn("env.BUILD_FLAVOR", key)
-        self.assertNotIn("github.sha", key)
-        self.assertNotIn("github.ref", key)
+
+        self.jobs = yaml.load((ROOT / ".github/workflows/main.yml").read_text(),
+                              Loader=yaml.BaseLoader)["jobs"]
+
+    def test_source_cache_tracks_pins_and_archive_selection_across_recipe_changes(self):
+        steps = self.jobs["sources"]["steps"]
+        inventory = next(step for step in steps if step.get("name") == "Resolve selected source archive inventory")
+        restore = next(step for step in steps if step.get("id") == "archives")
+        verify = next(step for step in steps if step.get("name") == "Fetch and verify compiler and library sources")
+        save = next(step for step in steps if step.get("uses", "").startswith("actions/cache/save@"))
+        self.assertLess(steps.index(inventory), steps.index(restore))
+        self.assertLess(steps.index(restore), steps.index(verify))
+        self.assertLess(steps.index(verify), steps.index(save))
+        self.assertNotIn("if", verify)
+        self.assertTrue(restore["with"]["key"].endswith(
+            "${{ hashFiles('sources.sha256', 'sources.urls', 'SOURCE-ARCHIVES.tsv') }}"))
+        self.assertEqual(save["with"]["key"], "${{ steps.archives.outputs.cache-primary-key }}")
+
+        shutil.copytree(ROOT / "gcc-musl/hashes", self.work / "gcc-musl/hashes")
+        for name in ("gcc-musl/Makefile", "libs/GNUmakefile", "libs/media.mk", "libs/ffmpeg.mk",
+                     "libs/x11.mk", "scripts/source-manifest.py", "sources.urls", "sources.sha256"):
+            (self.work / name).parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(ROOT / name, self.work / name)
+
+        def manifest(profile):
+            self.ok(run("bash", "-c", inventory["run"], cwd=self.work,
+                        env=dict(os.environ, SDL_PROFILE=profile)))
+            return (self.work / "SOURCE-ARCHIVES.tsv").read_bytes()
+
+        default = manifest("static-x11")
+        with (self.work / "libs/GNUmakefile").open("a") as recipe:
+            recipe.write("\nTARGET_OPT_FLAGS := -O1\n")
+        self.assertEqual(manifest("static-x11"), default)
+        self.assertIn(b"libX11-", default)
+        self.assertNotIn(b"libX11-", manifest("headless"))
+
+    def test_pr_reruns_reuse_one_seed_per_target_and_release_caches_keep_rolling(self):
+        job = self.jobs["gcc-musl-build"]
+        steps = job["steps"]
+        restore = next(step for step in steps if step.get("id") == "compiler-cache")
+        save = next(step for step in steps if step.get("name") == "Save compiler cache")
+        stats = next(step for step in steps if step.get("id") == "cache-stats")
+        prefix = restore["env"]["CCACHE_KEY_PREFIX"]
+        self.assertTrue(prefix.startswith("ccache-v2-"))
+        for dimension in ("matrix.target", "env.ALPINE_BRANCH", "env.BUILD_FLAVOR"):
+            self.assertIn(dimension, prefix)
+        pr_key, rolling_key = restore["with"]["key"].split(" || ")
+        self.assertIn("github.event.pull_request.number", pr_key)
+        for changing in ("github.sha", "github.run_id", "github.run_attempt"):
+            self.assertNotIn(changing, pr_key)
+        self.assertIn("github.run_id", rolling_key)
+        self.assertIn("github.run_attempt", rolling_key)
+        fallbacks = restore["with"]["restore-keys"].splitlines()
+        self.assertEqual(fallbacks[0], "${{ env.CCACHE_KEY_PREFIX }}-")
+        self.assertTrue(fallbacks[1].startswith("ccache-static-x11-v2-"))
+        self.assertEqual(save["with"]["path"], restore["with"]["path"])
+        self.assertEqual(save["with"]["key"], "${{ steps.compiler-cache.outputs.cache-primary-key }}")
+        self.assertIn("steps.compiler-cache.outputs.cache-hit != 'true'", save["if"])
+        self.assertIn("steps.cache-probe.outcome == 'success'", save["if"])
+        self.assertIn("steps.cache-stats.outcome == 'success'", save["if"])
+        self.assertLess(steps.index(stats), steps.index(save))
         self.assertEqual(job["env"]["CCACHE_COMPILERCHECK"], "content")
         self.assertEqual(job["env"]["CCACHE_DIR"], "${{ github.workspace }}/.cache/ccache")
 
