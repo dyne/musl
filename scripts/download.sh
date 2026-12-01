@@ -89,9 +89,15 @@ case "$url" in
                 echo "Source download failed: $key" >&2
                 exit "$status"
             fi
-            # A GitHub release redirect can point at an expired signed asset URL.
             echo "Retrying source download after HTTP 618: $key" >&2
-            fetch_http --retry 0 --header 'Cache-Control: no-cache' >/dev/null
+            set -- --retry 0 --header 'Cache-Control: no-cache'
+            case "$url" in
+                */releases/download/*)
+                    # Request a fresh redirect if a cache served an expired signed asset URL.
+                    set -- "$@" --get --data-urlencode "source_retry=${temporary##*.}"
+                    ;;
+            esac
+            fetch_http "$@" >/dev/null
         }
         ;;
 esac
