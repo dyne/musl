@@ -43,12 +43,17 @@ FFMPEG_OUTPUTS := $(T)/bin/ffmpeg $(T)/bin/ffprobe \
 OUTPUTS += $(DAV1D_OUTPUTS) $(VPX_OUTPUTS) $(HWY_OUTPUTS) $(BROTLI_OUTPUTS) $(LCMS2_OUTPUTS) \
 	$(JXL_OUTPUTS) $(ASS_OUTPUTS) $(ZIMG_OUTPUTS) $(BZIP2_OUTPUTS) $(XZ_OUTPUTS) $(FFMPEG_OUTPUTS)
 
-# Favor throughput in the scaling and JPEG XL kernels.
-# GCC 16.2 crashes at -O2 on libjxl's AArch64 SVE2_128 code.
-MEDIA_SPEED_OUTPUTS := $(HWY_OUTPUTS) $(ZIMG_OUTPUTS) \
-	$(if $(filter-out aarch64,$(TARGET_CPU)),$(JXL_OUTPUTS))
-$(MEDIA_SPEED_OUTPUTS): private CFLAGS := $(patsubst -Os,-O2,$(CFLAGS))
-$(MEDIA_SPEED_OUTPUTS): private CXXFLAGS := $(patsubst -Os,-O2,$(CXXFLAGS))
+# Highway, zimg and libjxl use the ordinary -O2 policy. GCC 16.2 crashes
+# compiling libjxl's AArch64 SVE2_128 code at -O2. Keep that exception local.
+AARCH64_JXL_OPT_FLAGS ?= -Os
+JXL_CFLAGS = $(if $(filter aarch64,$(TARGET_CPU)),$(filter-out -O%,$(CFLAGS)) $(AARCH64_JXL_OPT_FLAGS),$(CFLAGS))
+JXL_CXXFLAGS = $(if $(filter aarch64,$(TARGET_CPU)),$(filter-out -O%,$(CXXFLAGS)) $(AARCH64_JXL_OPT_FLAGS),$(CXXFLAGS))
+$(JXL_OUTPUTS): private CMAKE_POLICY_CFLAGS := $(JXL_CFLAGS)
+$(JXL_OUTPUTS): private CMAKE_POLICY_CXXFLAGS := $(JXL_CXXFLAGS)
+
+# FFmpeg's configure applies a single optimisation setting to both languages.
+FFMPEG_OPTFLAGS ?= $(or $(lastword $(filter -O%,$(UPSTREAM_CFLAGS))),$(lastword $(filter -O%,$(UPSTREAM_CXXFLAGS))))
+DAV1D_OPTFLAGS ?= $(lastword $(filter -O%,$(UPSTREAM_CFLAGS)))
 
 FFMPEG_CMAKE_FLAGS = $(CMAKE_FLAGS) -DCMAKE_INSTALL_LIBDIR=lib -DBUILD_SHARED_LIBS=OFF \
 	-DCMAKE_POSITION_INDEPENDENT_CODE=ON -DBUILD_TESTING=OFF
@@ -59,16 +64,21 @@ VPX_TARGET_aarch64-linux-musl := arm64-linux-gcc
 VPX_TARGET = $(or $(VPX_TARGET_$(ARCH)),generic-gnu)
 
 $(DAV1D_OUTPUTS) &: $(B)/$(DAV1D)/.extracted $(MEDIA_CROSS)
-	$(MEDIA_ENV) $(call media-setup,$(DAV1D)) -Denable_tools=false -Denable_tests=false \
+	$(CACHE_ENV) env CFLAGS="$(filter-out -O%,$(UPSTREAM_CFLAGS)) $(DAV1D_OPTFLAGS)" \
+		CXXFLAGS="$(UPSTREAM_CXXFLAGS)" LDFLAGS="$(LDFLAGS) -L$(T)/lib" \
+		$(call media-setup,$(DAV1D)) -Denable_tools=false -Denable_tests=false \
+		$(if $(DAV1D_OPTFLAGS),-Doptimization=plain -Db_ndebug=true -Dtrim_dsp=true) \
 		-Denable_asm=$(if $(filter arm,$(TARGET_CPU)),false,true)
 	$(call media-install,$(DAV1D))
 	install -Dm644 "$(B)/$(DAV1D)/COPYING" "$(T)/share/licenses/dav1d/COPYING"
 
-# libvpx uses TOOLCHAIN for its target name. Keep the SDK prefix out of its Makefiles.
+# libvpx appends its own optimisation to incoming CFLAGS, then applies extra
+# flags. Use only its extra flags interface and keep its TOOLCHAIN name local.
 $(VPX_OUTPUTS) &: $(B)/$(VPX)/.extracted
-	cd "$(B)/$(VPX)" && $(AUTOCONF_ENV) CROSS="$(FFMPEG_CROSS)" \
+	cd "$(B)/$(VPX)" && $(AUTOCONF_TOOLS) CROSS="$(FFMPEG_CROSS)" \
 		./configure --prefix="$(T)" --libdir="$(T)/lib" --target=$(VPX_TARGET) \
-		--enable-static --disable-shared --enable-pic --extra-cflags="$(CFLAGS)" \
+		--enable-static --disable-shared --enable-pic --extra-cflags="$(UPSTREAM_CFLAGS)" \
+		$(if $(USER_CXXFLAGS),--extra-cxxflags="$(CXXFLAGS)") \
 		--disable-examples --disable-tools --disable-docs --disable-unit-tests \
 		--disable-vp8-encoder --disable-vp9-encoder
 	$(CACHE_ENV) env -u MAKEFLAGS -u TOOLCHAIN $(MAKE) -C "$(B)/$(VPX)" -j$(JOBS)
@@ -77,14 +87,14 @@ $(VPX_OUTPUTS) &: $(B)/$(VPX)/.extracted
 	install -m644 "$(B)/$(VPX)"/LICENSE "$(B)/$(VPX)"/PATENTS "$(T)/share/licenses/libvpx/"
 
 $(HWY_OUTPUTS) &: $(B)/$(HWY)/.extracted
-	$(CACHE_ENV) cmake -S "$(B)/$(HWY)" -B "$(B)/$(HWY)/build" $(FFMPEG_CMAKE_FLAGS) \
+	$(CMAKE_CONFIGURE) -S "$(B)/$(HWY)" -B "$(B)/$(HWY)/build" $(FFMPEG_CMAKE_FLAGS) \
 		-DHWY_ENABLE_CONTRIB=OFF -DHWY_ENABLE_TESTS=OFF -DHWY_ENABLE_EXAMPLES=OFF
 	$(CACHE_ENV) cmake --build "$(B)/$(HWY)/build" --target hwy --parallel $(JOBS)
 	$(CACHE_ENV) cmake --install "$(B)/$(HWY)/build"
 	install -Dm644 "$(B)/$(HWY)/LICENSE" "$(T)/share/licenses/highway/LICENSE"
 
 $(BROTLI_OUTPUTS) &: $(B)/$(BROTLI)/.extracted
-	$(CACHE_ENV) cmake -S "$(B)/$(BROTLI)" -B "$(B)/$(BROTLI)/build" $(FFMPEG_CMAKE_FLAGS) \
+	$(CMAKE_CONFIGURE) -S "$(B)/$(BROTLI)" -B "$(B)/$(BROTLI)/build" $(FFMPEG_CMAKE_FLAGS) \
 		-DBROTLI_DISABLE_TESTS=ON -DBROTLI_BUILD_TOOLS=OFF
 	$(CACHE_ENV) cmake --build "$(B)/$(BROTLI)/build" --parallel $(JOBS)
 	$(CACHE_ENV) cmake --install "$(B)/$(BROTLI)/build"
@@ -102,7 +112,7 @@ $(LCMS2_OUTPUTS) &: $(B)/$(LCMS2)/.extracted
 
 # Use a regular static probe on ARM hard-float for libatomic's lock code.
 $(JXL_OUTPUTS) &: $(B)/$(JXL)/.extracted $(HWY_OUTPUTS) $(BROTLI_OUTPUTS) $(LCMS2_OUTPUTS)
-	$(CACHE_ENV) cmake -S "$(B)/$(JXL)" -B "$(B)/$(JXL)/build" $(FFMPEG_CMAKE_FLAGS) \
+	$(CMAKE_CONFIGURE) -S "$(B)/$(JXL)" -B "$(B)/$(JXL)/build" $(FFMPEG_CMAKE_FLAGS) \
 		$(if $(filter arm,$(TARGET_CPU)),-DCMAKE_CXX_LINK_PIE_SUPPORTED=FALSE) \
 		-DJPEGXL_FORCE_SYSTEM_HWY=ON -DJPEGXL_FORCE_SYSTEM_BROTLI=ON -DJPEGXL_FORCE_SYSTEM_LCMS2=ON \
 		-DJPEGXL_ENABLE_SKCMS=OFF -DJPEGXL_ENABLE_TOOLS=OFF -DJPEGXL_ENABLE_EXAMPLES=OFF \
@@ -137,7 +147,7 @@ $(BZIP2_OUTPUTS) &: $(B)/$(BZIP2)/.extracted
 	install -Dm644 "$(B)/$(BZIP2)/LICENSE" "$(T)/share/licenses/bzip2/LICENSE"
 
 $(XZ_OUTPUTS) &: $(B)/$(XZ)/.extracted
-	$(CACHE_ENV) cmake -S "$(B)/$(XZ)" -B "$(B)/$(XZ)/build" $(FFMPEG_CMAKE_FLAGS) \
+	$(CMAKE_CONFIGURE) -S "$(B)/$(XZ)" -B "$(B)/$(XZ)/build" $(FFMPEG_CMAKE_FLAGS) \
 		-DXZ_TOOL_XZ=OFF -DXZ_TOOL_XZDEC=OFF -DXZ_TOOL_LZMADEC=OFF -DXZ_TOOL_LZMAINFO=OFF \
 		-DXZ_DOC=OFF -DXZ_NLS=OFF
 	$(CACHE_ENV) cmake --build "$(B)/$(XZ)/build" --parallel $(JOBS)
@@ -161,7 +171,9 @@ $(FFMPEG_OUTPUTS) &: $(B)/$(FFMPEG)/.patched $(DAV1D_OUTPUTS) $(VPX_OUTPUTS) $(J
 		--cc="$(strip $(CCACHE_LAUNCHER) $(FFMPEG_CROSS)gcc)" \
 		--cxx="$(strip $(CCACHE_LAUNCHER) $(FFMPEG_CROSS)g++)" \
 		--pkg-config=pkg-config --pkg-config-flags=--static \
-		--extra-cflags="$(CFLAGS) -I$(T)/include" --extra-cxxflags="$(CXXFLAGS) -I$(T)/include" \
+		--extra-cflags="$(filter-out -O%,$(UPSTREAM_CFLAGS)) -I$(T)/include" \
+		--extra-cxxflags="$(filter-out -O%,$(UPSTREAM_CXXFLAGS)) -I$(T)/include" \
+		$(if $(FFMPEG_OPTFLAGS),--optflags="$(FFMPEG_OPTFLAGS)") \
 		--extra-ldflags="$(LDFLAGS) -L$(T)/lib" --extra-libs="-lstdc++ -lm" \
 		--enable-pic --enable-static --disable-shared --disable-autodetect --enable-pthreads \
 		--disable-ffplay --disable-devices --disable-debug --disable-doc --disable-encoders \

@@ -80,6 +80,75 @@ contents, source paths, flags and headers; an unchanged cache key does not
 guarantee reuse. See [GitHub cache scope](https://docs.github.com/en/actions/reference/workflows-and-actions/dependency-caching#restrictions-for-accessing-a-cache)
 and the [ccache manual](https://ccache.dev/manual/latest.html).
 
+## Compiler optimisation and CPU compatibility
+
+The default `static-small` build produces statically linked x86-64 host
+tools for all four target tuples. Its host GCC, binutils, GMP, MPFR and MPC
+use `-g0 -Os -march=x86-64 -mtune=generic`. GCC's host GMP build keeps
+`--disable-assembly`. The opt-in `BUILD_FLAVOR=shared-optim` builds shared,
+host-native tools with `-O3 -march=native`.
+
+The x86-64 target uses the same base ISA and generic tuning. GCC configures
+those defaults for its own runtime libraries and for downstream users of the
+driver. musl adds the target CPU flags and `-fPIC` to its upstream build
+policy. libgcc, libstdc++ and the other GCC runtimes keep GCC's optimisation
+and bootstrap rules. ARM hard-float, AArch64 and RISC-V retain their existing
+CPU and ABI defaults throughout. The default compiler is built with
+`--disable-lto` and cannot compile or link LTO objects.
+
+| Target inputs | Effective policy |
+| --- | --- |
+| LibreSSL, zlib-ng, curl, libssh2, ccache, ncurses, Readline, Kyoto Cabinet, SQLite, GMP, Nettle/Hogweed, GnuTLS and its bundled libtasn1/libunistring, libsodium, ZeroMQ | Ordinary `-O2`. Kyoto Cabinet retains `-fsigned-char` and suppresses upstream native tuning. Target GMP retains `-std=gnu17` and uses its fat build on x86-64 so assembly selection happens at runtime. |
+| SDL3, SDL3_image, SDL3_ttf, FreeType, HarfBuzz, ImGui, libffi, PCRE2, GLib and bundled GVDB, util-linux libuuid, File libmagic, in-tree execinfo | Ordinary `-O2`. execinfo retains PIC and unwind tables. |
+| Cairo, Pixman, libpng, Pango, Fontconfig, FriBidi, libxml2, LunaSVG, PlutoVG, ALSA, Brotli, Little CMS, libass, bzip2 and xz | Ordinary `-O2`, with package-specific SIMD and semantic options where upstream supplies them. |
+| libXau, libxcb, libX11 (including X11-xcb), libXext, libXfixes, libXrender, libXcursor, libXi, libXrandr, libXScrnSaver and libXtst | Ordinary `-O2`. The SDK builds X11 clients. |
+| Highway, zimg and libjxl | `-O2` and upstream dispatch. AArch64 libjxl uses `-Os` because GCC 16.2 crashes at `-O2` in the SVE2_128 implementation. |
+| FFmpeg, libvpx and dav1d | Upstream optimised builds (normally `-O3` with GCC). Generic flags supply the CPU baseline and hardening. Upstream assembly, per-file flags and dispatch remain enabled where supported. The existing ARM hard-float dav1d assembly and media static-PIE/libatomic exceptions still apply. |
+| Linux userspace headers, Boost headers, X.Org xorgproto, xcb-proto and xtrans, config.sub | Header, protocol, transport-source or build data inputs. Their own installation produces no target objects. Compiled copies of xtrans use the consuming X11 library's flags. |
+
+Ordinary x86-64 target C and C++ compile with
+`-g0 -O2 -march=x86-64 -mtune=generic -fstack-protector-all -D_FORTIFY_SOURCE=2 -fno-strict-overflow`
+before package-specific flags. Package recipes retain their PIC, static link
+and static-PIE settings. File's magic compiler, ncurses' table builders,
+libX11's makekeys, and Nettle/GMP/SQLite build helpers use native compilers.
+Host tools such as ccache, aria2, Python, Perl, Autotools, pkgconf, gperf and
+NASM come from the build environment.
+
+### Overrides
+
+- `HOST_CFLAGS` and `HOST_CXXFLAGS` select the host flags; C++ defaults to
+  the host C flags. `MUSL_CFLAGS` replaces the libc flags and should retain
+  `-fPIC` for static-PIE consumers. `TARGET_CPU_FLAGS` sets the CPU flags
+  added to the default musl and package compiler flags.
+- `GCC_TARGET_CPU_CONFIG` sets the driver and runtime CPU defaults through
+  GCC's target configure arguments. Explicit `GCC_CONFIG` arguments follow
+  those defaults. `CFLAGS_FOR_TARGET` and `CXXFLAGS_FOR_TARGET` are GCC's
+  separate runtime overrides. To intentionally raise the default x86-64
+  ISA throughout, set the corresponding package/libc and GCC CPU settings.
+- `TARGET_OPT_FLAGS` replaces the ordinary library optimisation level.
+  Explicit `CFLAGS` and `CXXFLAGS` replace the respective library defaults;
+  C++ inherits C flags if unset. Recipes still add package-specific flags.
+  `BUILD_CC` and `BUILD_CFLAGS` control the explicitly configured native
+  generators.
+- AArch64 libjxl replaces any general optimisation level with
+  `AARCH64_JXL_OPT_FLAGS`. libvpx accepts an explicit `CFLAGS` optimisation.
+  `FFMPEG_OPTFLAGS` and `DAV1D_OPTFLAGS` select explicit codec optimisations.
+  If unset, FFmpeg takes the last optimisation option from explicit C flags,
+  then from explicit C++ flags. dav1d takes it from explicit C flags. With no
+  explicit codec or language optimisation, both use their upstream release
+  defaults.
+- The shipped `settings.cmake` defaults to the ordinary target policy and
+  `-static`. CMake cache flags take precedence over `CFLAGS` and `CXXFLAGS`
+  from the environment, which replace the default compile flags and retain
+  `-static`. C++ inherits the chosen C flags when unset. The default
+  Release-specific flags add `-DNDEBUG` so they preserve the chosen
+  optimisation. Select `FORCE_STATIC=ON` to request static executable and
+  C++ runtime linking when replacing the flag cache entries.
+
+ISA-raising overrides and the host-native flavour can require a newer CPU.
+Compiler and library state track the resolved flags and rebuild the selected
+target when those inputs change.
+
 ## Package validation
 
 `make smoke ARCH=<tuple>` compiles C against curl, libssh2, LibreSSL, zlib and

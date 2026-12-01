@@ -53,7 +53,7 @@ export PATH=/opt/dyne/gcc-musl/bin:$PATH
 Look inside the bin directory for the list of executable compiler tools and setup `CC`, `CXX`, `LD` and `AR` flags accordingly for each build system used by your projects. For example:
 ```sh
 export ARCH="x86_64-linux-musl"
-export CFLAGS="-I/opt/dyne/${ARCH}/include -Os ${CFLAGS}"
+export CFLAGS="-I/opt/dyne/${ARCH}/include -O2 -march=x86-64 -mtune=generic ${CFLAGS}"
 export CXXFLAGS="${CFLAGS}"
 export LDFLAGS="-static -L/opt/dyne/${ARCH}/lib ${LDFLAGS}"
 export CC="/opt/dyne/gcc-musl/bin/${ARCH}-gcc"
@@ -71,17 +71,23 @@ If you are using `cmake` for your builds then use our toolchain file:
 ```sh
 -DCMAKE_TOOLCHAIN_FILE="/opt/dyne/gcc-musl/settings.cmake"
 ```
-Make sure to config `-DARCH=""` to your target architecture, here a list of all configurable options and their defaults:
+Set `-DARCH=<tuple>` for your target architecture. The toolchain file
+recognizes these options.
 ```cmake
 # Configurable settings
 set(ARCH "x86_64-linux-musl" CACHE STRING "Target architecture to (cross)compile")
-set(CMAKE_CXX_FLAGS "-static --static -g0 -Os -fstack-protector-all -D_FORTIFY_SOURCE=2 -fno-strict-overflow" CACHE STRING "C++ Compilation flags, default set for small and secure binaries")
-set(CMAKE_C_FLAGS "-static --static -g0 -Os -fstack-protector-all -D_FORTIFY_SOURCE=2 -fno-strict-overflow" CACHE STRING "C Compilation flags, default set for small and secure binaries")
 set(ROOT "/opt" CACHE STRING "Base root prefix for installation (often referred as PREFIX or DESTDIR)")
 option(CCACHE "Use ccache to speed up compilation" 1)
 option(FOR_MUSL_DYNE "Install into /opt/dyne/<target tuple>" 0)
 option(FORCE_STATIC "Force linker flags to build static executables (may fix or break some cases)" 0)
 ```
+
+The default C and C++ flags use `-O2`, static linking and hardening.
+The x86-64 target also gets `-march=x86-64 -mtune=generic`. Set
+`CMAKE_C_FLAGS` or `CMAKE_CXX_FLAGS` to override those defaults, or use
+the corresponding environment variables when first configuring a build.
+Use `FORCE_STATIC=ON` to request static executable linking with cache
+overrides. Release mode adds `-DNDEBUG` by default.
 
 ## Source components
 
@@ -203,6 +209,14 @@ individual stages; `make libs` first ensures the compiler is current. The build
 uses the Alpine `v3.24` branch and the `static-small` configuration by default.
 Select a different compiler configuration with `BUILD_FLAVOR=shared-optim`.
 The Alpine branch is pinned, but package revisions within that branch can change.
+
+The default host tools are sized with `-Os` and use the base x86-64 ISA.
+Ordinary bundled target libraries use `-O2` with the base ISA on x86-64
+and the existing CPU and ABI defaults on other targets. FFmpeg, libvpx and
+dav1d use upstream release optimisation and CPU dispatch. AArch64 libjxl
+uses `-Os` to work around a GCC 16.2 crash when compiling SVE2_128 code.
+The default compiler has no LTO support. Builds with ISA-raising overrides
+or `shared-optim` may require newer CPUs. See the [full policy and override precedence](maintenance.md#compiler-optimisation-and-cpu-compatibility).
 
 Library work directories are separate for each target under `build/libs/`.
 Changes to flags, recipes, versions, or the compiler invalidate library state

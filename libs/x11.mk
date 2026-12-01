@@ -53,7 +53,10 @@ $(eval $(call xorg_install,LIBXCB,$(LIBXCB),lib/libxcb.a lib/pkgconfig/xcb.pc in
 # Compile the usual runtime fallback while staging the data inside the SDK.
 X11_INSTALL_DATA := X11_DATADIR="$$(T)/share/X11" x11datadir="$$(T)/share/X11" \
 	X11_LOCALEDATADIR="$$(T)/share/X11/locale"
-$(eval $(call xorg_install,LIBX11,$(LIBX11),lib/libX11.a lib/libX11-xcb.a lib/pkgconfig/x11.pc lib/pkgconfig/x11-xcb.pc include/X11/Xlib.h share/X11/locale/locale.dir share/X11/locale/compose.dir share/X11/locale/locale.alias share/X11/locale/en_US.UTF-8/Compose share/X11/locale/en_US.UTF-8/XLC_LOCALE,LIBXCB XTRANS,$(XORG_STATIC) --disable-loadable-i18n --disable-loadable-xcursor --enable-xlocaledir --disable-specs --without-xmlto --datadir=/usr/share --with-locale-lib-dir=/usr/lib/X11/locale,$(X11_INSTALL_DATA)))
+# makekeys runs on the build host, including when both tuples are x86-64.
+X11_BUILD_TOOLS := CC_FOR_BUILD="$$(BUILD_CC)" CFLAGS_FOR_BUILD=" $$(BUILD_CFLAGS)" \
+	CPPFLAGS_FOR_BUILD=" " LDFLAGS_FOR_BUILD=" "
+$(eval $(call xorg_install,LIBX11,$(LIBX11),lib/libX11.a lib/libX11-xcb.a lib/pkgconfig/x11.pc lib/pkgconfig/x11-xcb.pc include/X11/Xlib.h share/X11/locale/locale.dir share/X11/locale/compose.dir share/X11/locale/locale.alias share/X11/locale/en_US.UTF-8/Compose share/X11/locale/en_US.UTF-8/XLC_LOCALE,LIBXCB XTRANS,$(XORG_STATIC) $(X11_BUILD_TOOLS) --disable-loadable-i18n --disable-loadable-xcursor --enable-xlocaledir --disable-specs --without-xmlto --datadir=/usr/share --with-locale-lib-dir=/usr/lib/X11/locale,$(X11_INSTALL_DATA)))
 $(eval $(call xorg_install,LIBXEXT,$(LIBXEXT),lib/libXext.a lib/pkgconfig/xext.pc include/X11/extensions/Xext.h,LIBX11,$(XORG_STATIC),))
 $(eval $(call xorg_install,LIBXFIXES,$(LIBXFIXES),lib/libXfixes.a lib/pkgconfig/xfixes.pc include/X11/extensions/Xfixes.h,LIBX11,$(XORG_STATIC),))
 $(eval $(call xorg_install,LIBXRENDER,$(LIBXRENDER),lib/libXrender.a lib/pkgconfig/xrender.pc include/X11/extensions/Xrender.h,LIBX11,$(XORG_STATIC),))

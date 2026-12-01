@@ -9,6 +9,7 @@ GCC_CONFIG_FOR_TARGET =
 COMMON_CONFIG = 
 GCC_CONFIG = 
 TOOLCHAIN_CONFIG = 
+MUSL_CFLAGS ?= -fPIC
 
 LITECROSS_MAKEFILE := $(realpath $(lastword $(MAKEFILE_LIST)))
 XGCC_DIR = ../obj_gcc/gcc
@@ -17,6 +18,17 @@ CACHE_ENV = sh "$(abspath $(dir $(LITECROSS_MAKEFILE))/../../scripts/compiler-ca
 	"$(CCACHE_LAUNCHER)" "$(CURDIR)/obj_gcc/gcc/xgcc"
 
 -include config.mak
+
+# The wrapper's library flags must not override configured bootstrap flags.
+# Keep GCC's separate target-runtime flag channels available to its sub-makes.
+MAKEOVERRIDES :=
+unexport CFLAGS CXXFLAGS LDFLAGS
+ifneq ($(origin CFLAGS_FOR_TARGET),undefined)
+export CFLAGS_FOR_TARGET
+endif
+ifneq ($(origin CXXFLAGS_FOR_TARGET),undefined)
+export CXXFLAGS_FOR_TARGET
+endif
 
 ifneq ($(findstring fdpic,$(TARGET)),)
 GCC_CONFIG_FOR_TARGET += --enable-fdpic
@@ -69,7 +81,7 @@ FULL_BINUTILS_CONFIG = \
 	--enable-deterministic-archives
 
 FULL_GCC_CONFIG = --enable-languages=c,c++ \
-	$(GCC_CONFIG_FOR_TARGET) \
+	$(GCC_CONFIG_FOR_TARGET) $(GCC_TARGET_CPU_CONFIG) \
 	$(COMMON_CONFIG) $(GCC_CONFIG) $(TOOLCHAIN_CONFIG) \
 	--disable-bootstrap \
 	--disable-assembly \
@@ -84,7 +96,7 @@ FULL_GCC_CONFIG = --enable-languages=c,c++ \
 	--enable-initfini-array \
 	--enable-libstdcxx-time=rt
 
-FULL_MUSL_CONFIG = $(MUSL_CONFIG) \
+FULL_MUSL_CONFIG = CFLAGS="$(MUSL_CFLAGS)" $(MUSL_CONFIG) \
 	--prefix= --host=$(TARGET)
 
 ifneq ($(NATIVE),)

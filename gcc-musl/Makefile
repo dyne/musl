@@ -26,6 +26,11 @@ REL_TOP = ../../..
 
 -include config.mak
 
+# libc uses upstream optimisation defaults and needs PIC for static PIE.
+TARGET_CPU_FLAGS ?= $(if $(filter x86_64-linux-musl,$(TARGET)),-march=x86-64 -mtune=generic)
+MUSL_CFLAGS ?= -fPIC $(TARGET_CPU_FLAGS)
+GCC_TARGET_CPU_CONFIG ?= $(if $(filter x86_64-linux-musl,$(TARGET)),--with-arch=x86-64 --with-tune=generic)
+
 # ARCH is this wrapper's target tuple. Let leaf projects' own Makefiles set
 # their ARCH (musl needs x86_64, not x86_64-linux-musl). Keep it as an environment
 # default for this wrapper's config while demoting the command-line override.
@@ -56,7 +61,7 @@ fetch-sources:
 	$(DOWNLOAD) "" "$(SOURCES)/config.sub" "$(CHECKSUMS)" "config.sub.$(CONFIG_SUB_REV)" "$(SOURCE_URLS)"
 
 print-config:
-	@$(foreach key,ARCH TARGET HOST GCC_VER BINUTILS_VER MUSL_VER LINUX_VER GMP_VER MPC_VER MPFR_VER ISL_VER CONFIG_SUB_REV COMMON_CONFIG GCC_CONFIG MUSL_CONFIG BINUTILS_CONFIG TOOLCHAIN_CONFIG,printf '%s\n' '$(key)=$($(key))';)
+	@$(foreach key,ARCH TARGET HOST GCC_VER BINUTILS_VER MUSL_VER LINUX_VER GMP_VER MPC_VER MPFR_VER ISL_VER CONFIG_SUB_REV HOST_CFLAGS HOST_CXXFLAGS TARGET_CPU_FLAGS MUSL_CFLAGS GCC_TARGET_CPU_CONFIG CFLAGS_FOR_TARGET CXXFLAGS_FOR_TARGET CCACHE_LAUNCHER COMMON_CONFIG GCC_CONFIG GCC_CONFIG_FOR_TARGET MUSL_CONFIG BINUTILS_CONFIG TOOLCHAIN_CONFIG,printf '%s\n' '$(key)=$($(key))';)
 
 clean:
 	rm -rf gcc-* binutils-* musl-* gmp-* mpc-* mpfr-* isl-* build build-* linux-*
@@ -160,6 +165,8 @@ $(BUILD_DIR)/config.mak: | $(BUILD_DIR)
 	printf >$@ '%s\n' \
 	"TARGET = $(TARGET)" \
 	"HOST = $(HOST)" \
+	"MUSL_CFLAGS = $(MUSL_CFLAGS)" \
+	"GCC_TARGET_CPU_CONFIG = $(GCC_TARGET_CPU_CONFIG)" \
 	"MUSL_SRCDIR = $(REL_TOP)/musl-$(MUSL_VER)" \
 	"GCC_SRCDIR = $(REL_TOP)/gcc-$(GCC_VER)" \
 	"BINUTILS_SRCDIR = $(REL_TOP)/binutils-$(BINUTILS_VER)" \

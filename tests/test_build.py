@@ -233,7 +233,7 @@ class LibraryBuilds(Workspace):
         (self.work / "sources.sha256").write_text("\n".join(manifest) + "\n")
         compiler = self.work / "dyne/gcc-musl/bin"
         compiler.mkdir(parents=True)
-        for arch in ["x86_64-linux-musl", "arm-linux-musleabihf"]:
+        for arch in ["x86_64-linux-musl", "arm-linux-musleabihf", "aarch64-linux-musl"]:
             (compiler / (arch + "-gcc")).write_text("compiler fixture")
         recipe += '\n$(T)/lib/libssl.a $(T)/lib/libcrypto.a &:\n'
         recipe += '\t@mkdir -p "$(T)/lib"\n\t@touch "$(T)/lib/libssl.a" "$(T)/lib/libcrypto.a"\n'
@@ -267,6 +267,8 @@ class LibraryBuilds(Workspace):
             recipe += f'\n$({variable}_OUTPUTS) &:\n'
             recipe += f'\t@for output in $({variable}_OUTPUTS); do mkdir -p "$$(dirname "$$output")"; touch "$$output"; done\n'
             recipe += f'\t@echo {name} >> "$(T)/order"\n'
+            if variable in {"HWY", "BROTLI", "JXL"}:
+                recipe += f'\t@printf "%s\\n" "$(CMAKE_POLICY_CXXFLAGS)" > "$(T)/{name}.flags"\n'
         (self.work / "libs/GNUmakefile").write_text(recipe)
         with (self.work / "GNUmakefile").open("a") as f:
             f.write('\ngcc:\n\t@echo gcc >> gcc-invocations\n')
@@ -330,13 +332,27 @@ class LibraryBuilds(Workspace):
         self.make("libs")
         before = (self.target / "lib/libcurl.a").stat().st_mtime_ns
         (self.target / "obsolete-header.h").touch()
-        self.make("libs", "CFLAGS=-Os -DCHANGED")
-        self.assertEqual(len(self.order()), self.package_count)
-        self.assertGreater((self.target / "lib/libcurl.a").stat().st_mtime_ns, before)
-        self.assertFalse((self.target / "obsolete-header.h").exists())
         self.make("libs", "ARCH=arm-linux-musleabihf")
+        other = self.work / "dyne/arm-linux-musleabihf/lib/libcurl.a"
+        other_before = other.stat().st_mtime_ns
+        self.make("libs", "TARGET_OPT_FLAGS=-O1")
+        self.assertEqual(len(self.order()), self.package_count)
+        after = (self.target / "lib/libcurl.a").stat().st_mtime_ns
+        self.assertGreater(after, before)
+        self.assertFalse((self.target / "obsolete-header.h").exists())
+        self.make("libs", "TARGET_OPT_FLAGS=-O1")
+        self.assertEqual((self.target / "lib/libcurl.a").stat().st_mtime_ns, after)
+        self.assertEqual(other.stat().st_mtime_ns, other_before)
         for arch in ["x86_64-linux-musl", "arm-linux-musleabihf"]:
             self.assertTrue((self.work / "build/libs" / arch / self.ssl_package / "input").is_file())
+
+    def test_aarch64_jxl_size_policy_is_private_under_parallel_make(self):
+        arch = "aarch64-linux-musl"
+        self.make("libs", "ARCH=" + arch, "CXXFLAGS=-O1 -DKEEP")
+        target = self.work / "dyne" / arch
+        self.assertEqual((target / "jxl.flags").read_text().split(), ["-DKEEP", "-Os"])
+        for name in ("hwy", "brotli"):
+            self.assertEqual((target / (name + ".flags")).read_text().split(), ["-O1", "-DKEEP"])
 
     def test_clean_removes_headers_metadata_ncurses_and_kyoto(self):
         self.make("libs")
@@ -491,6 +507,46 @@ class LibraryBuilds(Workspace):
         self.assertTrue(database.is_file())
 
 
+class PackagePolicy(Workspace):
+    def test_recipes_select_the_right_optimisation_interface(self):
+        arch = "x86_64-linux-musl"
+        prefix = self.work / "prefix"
+        fixture = self.work / "ignore-installed-prerequisites.mk"
+        fixture.write_text(
+            'policy-prerequisites:\n'
+            '\t@printf "%s\\n" $(B)/config '
+            '$(foreach package,$(NCURSES) $(BZIP2) $(ZLIB) $(PIXMAN) $(DAV1D) $(VPX),'
+            '$(B)/$(package)/.extracted) $(MEDIA_CROSS) $(B)/$(FFMPEG)/.patched '
+            '$(DAV1D_OUTPUTS) $(VPX_OUTPUTS) $(JXL_OUTPUTS) $(ASS_OUTPUTS) $(ZIMG_OUTPUTS) '
+            '$(BZIP2_OUTPUTS) $(XZ_OUTPUTS) $(LUNASVG_OUTPUTS) $(GNUTLS_OUTPUTS) '
+            '$(FREETYPE_OUTPUTS) $(HARFBUZZ_OUTPUTS) $(FONTCONFIG_OUTPUTS) '
+            '$(FRIBIDI_OUTPUTS) $(LIBXML2_OUTPUTS) $(T)/lib/libz.a\n')
+        make = ["make", "--no-print-directory", "-C", str(ROOT / "libs"), "-f", "GNUmakefile",
+                "-f", str(fixture), "ARCH=" + arch, "BUILD_ROOT=" + str(self.work / "build"),
+                "PREFIX=" + str(prefix), "CCACHE_LAUNCHER=", "MAKE=true"]
+        prerequisites = self.ok(run(*make, "policy-prerequisites")).stdout.splitlines()
+        env = {key: value for key, value in os.environ.items() if key not in {"CFLAGS", "CXXFLAGS"}}
+        targets = [prefix / "lib" / library for library in
+                   ["libncursesw.a", "libbz2.a", "libz.a", "libpixman-1.a", "libdav1d.a", "libvpx.a"]]
+        for target in [*targets, prefix / "bin/ffmpeg"]:
+            package = target.name
+            ignore = [f"--old-file={path}" for path in prerequisites if path != str(target)]
+            with self.subTest(package=package):
+                plan = self.ok(run(*make, "-n", "-o", "fetch", *ignore, str(target), env=env)).stdout
+                self.assertIn("-march=x86-64 -mtune=generic", plan)
+                self.assertIn("-fstack-protector-all", plan)
+                if package in {"libncursesw.a", "libbz2.a", "libz.a"}:
+                    self.assertRegex(plan, r'(?:CFLAGS|CMAKE_C_FLAGS)="-O2 ')
+                elif package == "libpixman-1.a":
+                    self.assertIn("-Doptimization=2", plan)
+                    self.assertNotIn('CFLAGS="-O2 ', plan)
+                else:
+                    self.assertNotRegex(plan, r"(?<![\w/])-O[0-9sg]\b")
+                    if package == "libvpx.a":
+                        self.assertIn('--extra-cflags="-g0 ', plan)
+                        self.assertNotIn(' CFLAGS="', plan)
+
+
 class ToolchainState(Workspace):
     def test_selected_sources_have_unique_urls_digests_and_compiler_catalog_entries(self):
         digests = {name: digest for digest, name in
@@ -551,9 +607,36 @@ class ToolchainState(Workspace):
                            '-f Makefile -f config.static-small.mak print-config\n')
         result = self.ok(run("make", "--no-print-directory", "-f", str(ROOT / "GNUmakefile"),
                              "-f", str(fixture), "show-child", "MUSL_CONFIG=static-small"))
-        line = next(line for line in result.stdout.splitlines() if line.startswith("MUSL_CONFIG="))
+        line = next(line for line in result.stdout.splitlines() if line.startswith("MUSL_CFLAGS="))
         self.assertIn('-fPIC', line)
         self.assertNotIn('static-small', line)
+
+    def test_host_bootstrap_libc_and_gcc_defaults_have_separate_channels(self):
+        arches = ["x86_64-linux-musl", "arm-linux-musleabihf",
+                  "aarch64-linux-musl", "riscv64-linux-musl"]
+        for arch in arches:
+            with self.subTest(arch=arch):
+                result = self.ok(run("make", "-s", "-C", str(ROOT / "gcc-musl"),
+                                     "-f", "Makefile", "-f", "config.static-small.mak",
+                                     "print-config", "ARCH=" + arch, "CFLAGS=-march=native",
+                                     "CFLAGS_FOR_TARGET=-O1"))
+                config = dict(line.split("=", 1) for line in result.stdout.splitlines()
+                              if "=" in line)
+                self.assertEqual(config["HOST_CFLAGS"].split(),
+                                 ["-g0", "-Os", "-march=x86-64", "-mtune=generic"])
+                self.assertIn('CFLAGS="' + config["HOST_CFLAGS"] + '"', config["COMMON_CONFIG"])
+                cpu = ["-march=x86-64", "-mtune=generic"] if arch == arches[0] else []
+                self.assertEqual(config["MUSL_CFLAGS"].split(), ["-fPIC"] + cpu)
+                expected = ["--with-arch=x86-64", "--with-tune=generic"] if cpu else []
+                self.assertEqual(config["GCC_TARGET_CPU_CONFIG"].split(), expected)
+                self.assertEqual(config["CFLAGS_FOR_TARGET"], "-O1")
+
+    def test_shared_flavor_retains_explicit_host_native_optimisation(self):
+        result = self.ok(run("make", "-s", "-C", str(ROOT / "gcc-musl"),
+                             "-f", "Makefile", "-f", "config.shared-optim.mak",
+                             "print-config", "ARCH=x86_64-linux-musl"))
+        self.assertIn("HOST_CFLAGS=-g0 -O3 -march=native\n", result.stdout)
+        self.assertIn("MUSL_CFLAGS=-fPIC -march=x86-64 -mtune=generic\n", result.stdout)
 
     def test_external_sources_are_not_populated_or_modified(self):
         external = self.work / "immutable-sources"
@@ -572,7 +655,8 @@ class ToolchainState(Workspace):
             p.parent.mkdir(parents=True, exist_ok=True)
             p.write_text("fixture\n")
         makefile = self.work / "gcc-musl/Makefile"
-        makefile.write_text('print-config:\n\t@printf "%s\\n" "FLAGS=small"\n')
+        makefile.write_text('HOST_CFLAGS ?= -Os\nprint-config:\n'
+                            '\t@printf "%s\\n" "HOST_CFLAGS=$(HOST_CFLAGS)"\n')
         script = str(ROOT / "scripts/toolchain-state.sh")
         arch = "arm-linux-musleabihf"
         self.ok(run("sh", script, arch, cwd=self.work))
@@ -583,10 +667,14 @@ class ToolchainState(Workspace):
         other.mkdir()
         self.ok(run("sh", script, arch, cwd=self.work))
         self.assertTrue((selected / ".lc_built").exists())
-        (self.work / "gcc-musl/config.mak").write_text("changed flags\n")
-        self.ok(run("sh", script, arch, cwd=self.work))
+        changed = dict(os.environ, HOST_CFLAGS="-O1")
+        self.ok(run("sh", script, arch, cwd=self.work, env=changed))
         self.assertFalse(selected.exists())
         self.assertTrue(other.exists())
+        selected.mkdir()
+        (selected / ".lc_built").touch()
+        self.ok(run("sh", script, arch, cwd=self.work, env=changed))
+        self.assertTrue((selected / ".lc_built").exists())
 
 
 class Preparation(Workspace):
@@ -765,6 +853,49 @@ class Release(Workspace):
 
 
 class CMakeSettings(Workspace):
+    def test_release_compiler_commands_keep_baseline_or_explicit_overrides(self):
+        arch = "x86_64-linux-musl"
+        toolchain = self.work / "dyne/gcc-musl"
+        (toolchain / "bin").mkdir(parents=True)
+        (toolchain / arch).symlink_to("/")
+        for tool in ("gcc", "g++", "ar", "ranlib"):
+            (toolchain / "bin" / f"{arch}-{tool}").symlink_to(shutil.which(tool))
+        (self.work / "CMakeLists.txt").write_text(
+            'cmake_minimum_required(VERSION 3.20)\nproject(Fixture C CXX)\n'
+            'add_executable(probe main.c probe.cc)\n'
+            'set_target_properties(probe PROPERTIES POSITION_INDEPENDENT_CODE ON)\n')
+        (self.work / "main.c").write_text("int main(void) { return 0; }\n")
+        (self.work / "probe.cc").write_text("int probe() { return 0; }\n")
+        env = {key: value for key, value in os.environ.items() if key not in {"CFLAGS", "CXXFLAGS"}}
+        for name, options, environment in [
+                ("default", [], env),
+                ("override", ["-DCMAKE_C_FLAGS=-O1 -DKEEP_C"],
+                 dict(env, CFLAGS="-O3", CXXFLAGS="-Os -DKEEP_CXX"))]:
+            build = self.work / name
+            with self.subTest(name=name):
+                self.ok(run("cmake", "-S", str(self.work), "-B", str(build),
+                            "-DCMAKE_TOOLCHAIN_FILE=" + str(ROOT / "settings.cmake"),
+                            "-DROOT=" + str(self.work), "-DCCACHE=OFF", "-DFORCE_STATIC=ON",
+                            "-DCMAKE_EXPORT_COMPILE_COMMANDS=ON", *options, env=environment))
+                self.ok(run("cmake", "--build", str(build)))
+                commands = json.loads((build / "compile_commands.json").read_text())
+                for command in commands:
+                    flags = command["command"].split()
+                    self.assertIn("-DNDEBUG", flags)
+                    self.assertIn("-fPIE", flags)
+                    optimisation = [flag for flag in flags if flag.startswith("-O")]
+                    if name == "default":
+                        self.assertEqual(optimisation, ["-O2"])
+                        self.assertTrue({"-march=x86-64", "-mtune=generic", "-fstack-protector-all",
+                                         "-D_FORTIFY_SOURCE=2", "-fno-strict-overflow"} <= set(flags))
+                    elif command["file"].endswith(".c"):
+                        self.assertEqual(optimisation, ["-O1"])
+                        self.assertIn("-DKEEP_C", flags)
+                    else:
+                        self.assertEqual(optimisation, ["-Os"])
+                        self.assertIn("-DKEEP_CXX", flags)
+                self.assertIn("statically linked", self.ok(run("file", str(build / "probe"))).stdout)
+
     def test_host_ccache_lookup_ignores_target_package_binary(self):
         host_bin = self.work / "host/bin"
         target_bin = self.work / "dyne/arm-linux-musleabihf/bin"
