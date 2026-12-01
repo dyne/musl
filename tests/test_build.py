@@ -175,15 +175,13 @@ class Downloads(Workspace):
         gcc_archive = next(name for name in names if name.startswith("gcc-"))
         self.ok(run("make", "-C", "gcc-musl", "sources/config.sub", "sources/" + gcc_archive,
                     "SOURCES_URL=" + base + "/missing", cwd=self.work))
-        self.ok(run("make", "-C", "libs", "fetch", "SDL_PROFILE=headless",
-                    "RUST_HOST=x86_64-unknown-linux-musl", cwd=self.work))
+        self.ok(run("make", "-C", "libs", "fetch", "SDL_PROFILE=headless", cwd=self.work))
         x11_names = [name for name, url in pins.items() if url.startswith("https://xorg.freedesktop.org/")]
         self.assertTrue(x11_names)
         self.assertTrue(all("/upstream/" + name not in self.requests for name in x11_names))
         fetches = [("-C", "gcc-musl", "fetch-sources")]
-        fetches += [("-C", "libs", "fetch", "ARCH=" + arch, "RUST_HOST=x86_64-unknown-linux-musl")
+        fetches += [("-C", "libs", "fetch", "ARCH=" + arch)
                     for arch in ("x86_64-linux-musl", "arm-linux-musleabihf", "riscv64-linux-musl", "aarch64-linux-musl")]
-        fetches.append(("-C", "libs", "fetch", "ARCH=x86_64-linux-musl", "RUST_HOST=x86_64-unknown-linux-gnu"))
         for args in fetches:
             self.ok(run("make", *args, "SOURCES_URL=" + base + "/missing", cwd=self.work))
         self.assertEqual(sorted(self.requests), sorted("/upstream/" + name for name in names + [next(n for n in names if n.startswith("gmp-"))]))
@@ -192,43 +190,6 @@ class Downloads(Workspace):
         for args in fetches:
             self.ok(run("make", *args, "SOURCES_URL=" + base + "/missing", cwd=self.work))
         self.assertEqual(self.requests, before)  # Verified local cache needs no network.
-
-
-class CargoSources(Workspace):
-    def test_locked_crate_is_listed_vendored_and_reverified(self):
-        crate_cache = self.work / "crates"
-        crate_cache.mkdir()
-        crate = crate_cache / "fixture-1.0.0.crate"
-        crate_toml = b'[package]\nname = "fixture"\nversion = "1.0.0"\n'
-        with tarfile.open(crate, "w:gz") as archive:
-            member = tarfile.TarInfo("fixture-1.0.0/Cargo.toml")
-            member.size = len(crate_toml)
-            archive.addfile(member, io.BytesIO(crate_toml))
-        digest = hashlib.sha256(crate.read_bytes()).hexdigest()
-        lock = (
-            'version = 4\n[[package]]\nname = "fixture"\nversion = "1.0.0"\n'
-            'source = "registry+https://github.com/rust-lang/crates.io-index"\n'
-            f'checksum = "{digest}"\n'
-        ).encode()
-        bundle = self.work / "librsvg-fixture.tar.xz"
-        with tarfile.open(bundle, "w:xz") as archive:
-            member = tarfile.TarInfo("librsvg-fixture/Cargo.lock")
-            member.size = len(lock)
-            archive.addfile(member, io.BytesIO(lock))
-
-        args = ("python3", str(ROOT / "scripts/cargo-sources.py"), bundle, crate_cache)
-        cargo_home = self.work / "cargo"
-        self.ok(run(*args))
-        self.assertEqual(self.ok(run(*args, "--list")).stdout.strip().split("\t"),
-                         [crate.name, f"https://static.crates.io/crates/fixture/{crate.name}", digest])
-        self.ok(run(*args, "--vendor", cargo_home))
-        self.assertIn("offline = true", (cargo_home / "config.toml").read_text())
-        vendored = cargo_home / "vendor/fixture-1.0.0"
-        self.assertEqual((vendored / "Cargo.toml").read_bytes(), crate_toml)
-        self.assertEqual(json.loads((vendored / ".cargo-checksum.json").read_text())["package"], digest)
-        crate.write_bytes(b"corrupt")
-        self.assertNotEqual(run(*args, "--vendor", cargo_home).returncode, 0)
-        self.assertEqual((vendored / "Cargo.toml").read_bytes(), crate_toml)
 
 
 class LibraryBuilds(Workspace):
@@ -249,6 +210,7 @@ class LibraryBuilds(Workspace):
         shutil.copytree(ROOT / "libs/patches", self.work / "libs/patches")
         shutil.copytree(ROOT / "libs/cmake", self.work / "libs/cmake")
         shutil.copytree(ROOT / "libs/sdl-fbdev", self.work / "libs/sdl-fbdev")
+        shutil.copytree(ROOT / "libs/ffmpeg-lunasvg", self.work / "libs/ffmpeg-lunasvg")
         query = self.work / "fixture.mk"
         query.write_text('fixture-inputs:\n\t@printf "%s\\n" "$(LIBSSL)" "$(CURL).tar.xz" "$(PACKAGES)" "$(ARCHIVES)"\n')
         archives = set()
@@ -257,7 +219,7 @@ class LibraryBuilds(Workspace):
                                  "fixture-inputs", "ARCH=" + arch, "SDL_PROFILE=headless",
                                  cwd=self.work)).stdout.splitlines()
             self.ssl_package, self.curl_archive, packages, archive_list = inputs
-            self.package_count = len(packages.split()) + 2  # execinfo and Rust's libunwind
+            self.package_count = len(packages.split()) + 1  # execinfo
             archives.update(archive_list.split())
         manifest = []
         for name in sorted(archives):
@@ -267,11 +229,6 @@ class LibraryBuilds(Workspace):
                 member = tarfile.TarInfo(name.split(".tar.")[0] + "/input")
                 member.size = len(content)
                 archive.addfile(member, io.BytesIO(content))
-                if name.startswith("librsvg-"):
-                    lock = b"version = 4\npackage = []\n"
-                    member = tarfile.TarInfo(name.split(".tar.")[0] + "/Cargo.lock")
-                    member.size = len(lock)
-                    archive.addfile(member, io.BytesIO(lock))
             manifest.append(hashlib.sha256((cache / name).read_bytes()).hexdigest() + "  " + name)
         (self.work / "sources.sha256").write_text("\n".join(manifest) + "\n")
         compiler = self.work / "dyne/gcc-musl/bin"
@@ -283,8 +240,7 @@ class LibraryBuilds(Workspace):
         recipe += '\t@echo ssl >> "$(T)/order"\n'
         for output, name in [("lib/libz.a", "z"), ("lib/libssh2.a", "ssh"),
                              ("lib/libcurl.a", "curl"), ("lib/libncursesw.a", "ncurses"),
-                             ("lib/libkyotocabinet.a", "kyoto"), ("bin/ccache", "ccache"),
-                             ("lib/libunwind.a", "unwind")]:
+                             ("lib/libkyotocabinet.a", "kyoto"), ("bin/ccache", "ccache")]:
             recipe += f'\n$(T)/{output}:\n\t@mkdir -p "$(T)/lib" "$(T)/bin"\n'
             if name == "curl":
                 recipe += '\t@test -f "$(T)/lib/libssh2.a" && test -f "$(T)/lib/libz.a"\n'
@@ -293,8 +249,7 @@ class LibraryBuilds(Workspace):
         recipe += '\n$(B)/$(HARFBUZZ)/.patched:\n\t@touch "$@"\n'
         recipe += '\n$(B)/$(READLINE)/.patched:\n\t@touch "$@"\n'
         recipe += '\n$(B)/$(SDL)/.fbdev-patched:\n\t@touch "$@"\n'
-        recipe += '\n$(B)/$(RSVG)/.patched:\n\t@touch "$@"\n'
-        recipe += '\n$(RUST_STAMP):\n\t@mkdir -p "$(RUST_DIR)"\n\t@touch "$@"\n'
+        recipe += '\n$(B)/$(LUNASVG)/.patched $(B)/$(FFMPEG)/.patched:\n\t@touch "$@"\n'
         recipe += '\n$(LIBMAGIC_DIR)/host/magic/magic.mgc:\n\t@mkdir -p "$(dir $@)"\n\t@touch "$@"\n'
         for variable, name in [("BOOST", "boost"), ("SQLITE", "sqlite"), ("GMP", "gmp"),
                                ("NETTLE", "nettle"), ("GNUTLS", "gnutls"), ("SODIUM", "sodium"),
@@ -304,7 +259,8 @@ class LibraryBuilds(Workspace):
                                ("PCRE2", "pcre2"), ("GLIB", "glib"), ("LIBUUID", "uuid"), ("LIBMAGIC", "magic"),
                                ("EXECINFO", "execinfo"), ("PIXMAN", "pixman"), ("LIBPNG", "png"),
                                ("LIBXML2", "xml"), ("FONTCONFIG", "fontconfig"), ("FRIBIDI", "fribidi"),
-                               ("CAIRO", "cairo"), ("PANGO", "pango"), ("RSVG", "rsvg"), ("ALSA", "alsa"),
+                               ("CAIRO", "cairo"), ("PANGO", "pango"), ("PLUTOVG", "plutovg"),
+                               ("LUNASVG", "lunasvg"), ("ALSA", "alsa"),
                                ("DAV1D", "dav1d"), ("VPX", "vpx"), ("HWY", "hwy"), ("BROTLI", "brotli"),
                                ("LCMS2", "lcms2"), ("JXL", "jxl"), ("ASS", "ass"), ("ZIMG", "zimg"),
                                ("BZIP2", "bz2"), ("XZ", "xz"), ("FFMPEG", "ffmpeg")]:
@@ -332,7 +288,7 @@ class LibraryBuilds(Workspace):
                                       "boost", "sqlite", "gmp", "nettle", "gnutls", "sodium", "zmq",
                                       "sdl", "sdlimage", "sdlttf", "freetype", "harfbuzz", "imgui", "readline",
                                       "ffi", "pcre2", "glib", "uuid", "execinfo", "pixman", "png", "xml",
-                                      "fontconfig", "fribidi", "cairo", "pango", "rsvg", "alsa", "unwind", "magic",
+                                      "fontconfig", "fribidi", "cairo", "pango", "plutovg", "lunasvg", "alsa", "magic",
                                       "dav1d", "vpx", "hwy", "brotli", "lcms2", "jxl", "ass", "zimg",
                                       "bz2", "xz", "ffmpeg"})
         self.assertLess(first.index("ssl"), first.index("ssh"))
@@ -344,11 +300,11 @@ class LibraryBuilds(Workspace):
                                       ("ncurses", "readline"), ("ffi", "glib"), ("pcre2", "glib"),
                                       ("z", "glib"), ("z", "png"), ("z", "magic"), ("xml", "fontconfig"),
                                       ("pixman", "cairo"), ("png", "cairo"), ("fontconfig", "cairo"),
-                                      ("cairo", "pango"), ("fribidi", "pango"), ("pango", "rsvg"),
-                                      ("unwind", "rsvg"), ("hwy", "jxl"), ("brotli", "jxl"), ("lcms2", "jxl"),
+                                      ("cairo", "pango"), ("fribidi", "pango"), ("plutovg", "lunasvg"),
+                                      ("hwy", "jxl"), ("brotli", "jxl"), ("lcms2", "jxl"),
                                       ("fontconfig", "ass")]:
             self.assertLess(first.index(dependency), first.index(dependent))
-        for dependency in ["dav1d", "vpx", "jxl", "ass", "zimg", "bz2", "xz", "rsvg", "gnutls"]:
+        for dependency in ["dav1d", "vpx", "jxl", "ass", "zimg", "bz2", "xz", "lunasvg", "gnutls"]:
             self.assertLess(first.index(dependency), first.index("ffmpeg"))
         self.make("libs")
         self.assertEqual(self.order(), first)
@@ -438,7 +394,7 @@ class LibraryBuilds(Workspace):
         (self.target / "include/freetype2/ft2build.h").unlink()
         self.make("libs")
         self.assertEqual(set(self.order()[before:]),
-                         {"freetype", "harfbuzz", "sdlttf", "fontconfig", "cairo", "pango", "rsvg", "ass", "ffmpeg"})
+                         {"freetype", "harfbuzz", "sdlttf", "fontconfig", "cairo", "pango", "ass", "ffmpeg"})
         before = len(self.order())
         (self.target / "include/imgui/backends/imgui_impl_sdl3.h").unlink()
         self.make("libs")
@@ -481,21 +437,22 @@ class LibraryBuilds(Workspace):
                 before = len(self.order())
                 (self.target / output).unlink()
                 self.make("libs")
-                self.assertEqual(self.order()[before:], rebuilt + ["cairo", "pango", "rsvg", "ffmpeg"])
+                self.assertEqual(self.order()[before:], rebuilt + ["cairo", "pango"])
                 self.assertTrue((self.target / output).is_file())
 
     def test_missing_svg_metadata_rebuilds_downstream_packages(self):
         self.make("libs")
         for output, rebuilt in [
-            ("lib/pkgconfig/cairo-png.pc", ["cairo", "pango", "rsvg"]),
-            ("lib/pkgconfig/pangoft2.pc", ["pango", "rsvg"]),
-            ("include/librsvg-2.0/librsvg/rsvg-cairo.h", ["rsvg"]),
+            ("lib/pkgconfig/cairo-png.pc", ["cairo", "pango"]),
+            ("lib/pkgconfig/pangoft2.pc", ["pango"]),
+            ("include/plutovg/plutovg.h", ["plutovg", "lunasvg", "ffmpeg"]),
+            ("lib/cmake/lunasvg/lunasvgConfig.cmake", ["lunasvg", "ffmpeg"]),
         ]:
             with self.subTest(output=output):
                 before = len(self.order())
                 (self.target / output).unlink()
                 self.make("libs")
-                self.assertEqual(self.order()[before:], rebuilt + ["ffmpeg"])
+                self.assertEqual(self.order()[before:], rebuilt)
                 self.assertTrue((self.target / output).is_file())
 
     def test_missing_ffmpeg_outputs_and_dependencies_rebuild(self):

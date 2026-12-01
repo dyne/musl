@@ -1,0 +1,42 @@
+--- a/configure
++++ b/configure
+@@ -274,4 +274,5 @@
+   --enable-librist         enable RIST via librist [no]
+   --enable-librsvg         enable SVG rasterization via librsvg [no]
++  --enable-lunasvg         enable SVG rasterization via LunaSVG [no]
+   --enable-librubberband   enable rubberband needed for rubberband filter [no]
+   --enable-librtmp         enable RTMP[E] support via librtmp [no]
+@@ -2098,4 +2099,5 @@
+     librist
+     librsvg
++    lunasvg
+     librtmp
+     libshine
+@@ -3841,4 +3843,5 @@
+ librav1e_encoder_deps="librav1e"
+ librsvg_decoder_deps="librsvg"
++lunasvg_decoder_deps="lunasvg cxx17"
+ libshine_encoder_deps="libshine"
+ libshine_encoder_select="audio_frame_queue mpegaudioheader"
+@@ -7346,4 +7349,5 @@
+ enabled librist           && require_pkg_config librist "librist >= 0.2.7" librist/librist.h rist_receiver_create
+ enabled librsvg           && require_pkg_config librsvg librsvg-2.0 librsvg-2.0/librsvg/rsvg.h rsvg_handle_new_from_data
++enabled lunasvg           && require_pkg_config_cxx lunasvg 'lunasvg >= 3.5.0' lunasvg.h lunasvg::Document
+ enabled librtmp           && require_pkg_config librtmp librtmp librtmp/rtmp.h RTMP_Socket
+ enabled librubberband     && require_pkg_config librubberband "rubberband >= 1.8.1" rubberband/rubberband-c.h rubberband_new -lstdc++ && append librubberband_extralibs "-lstdc++"
+--- a/libavcodec/Makefile
++++ b/libavcodec/Makefile
+@@ -1223,4 +1223,5 @@
+ OBJS-$(CONFIG_LIBRAV1E_ENCODER)           += librav1e.o
+ OBJS-$(CONFIG_LIBRSVG_DECODER)            += librsvgdec.o
++OBJS-$(CONFIG_LUNASVG_DECODER)            += lunasvgdec.o lunasvg_render.o
+ OBJS-$(CONFIG_LIBSHINE_ENCODER)           += libshine.o
+ OBJS-$(CONFIG_LIBSPEEX_DECODER)           += libspeexdec.o
+--- a/libavcodec/allcodecs.c
++++ b/libavcodec/allcodecs.c
+@@ -811,4 +811,5 @@
+ extern const FFCodec ff_librav1e_encoder;
+ extern const FFCodec ff_librsvg_decoder;
++extern const FFCodec ff_lunasvg_decoder;
+ extern const FFCodec ff_libshine_encoder;
+ extern const FFCodec ff_libspeex_encoder;

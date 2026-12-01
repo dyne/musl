@@ -10,6 +10,11 @@ ZIMG ?= zimg-3.0.6
 BZIP2 ?= bzip2-1.0.8
 XZ ?= xz-5.8.4
 
+FFMPEG_PATCHES := $(sort $(wildcard patches/$(FFMPEG)/*.patch))
+FFMPEG_SVG_SOURCES := $(sort $(wildcard ffmpeg-lunasvg/*))
+LIBRARY_PATCHES += $(FFMPEG_PATCHES)
+MEDIA_INPUTS += $(FFMPEG_SVG_SOURCES)
+
 FFMPEG_PACKAGES := $(FFMPEG) $(DAV1D) $(VPX) $(JXL) $(HWY) $(BROTLI) $(LCMS2) $(ASS) $(ZIMG) $(BZIP2) $(XZ)
 FFMPEG_ARCHIVES := $(addsuffix .tar.xz,$(FFMPEG) $(DAV1D) $(ASS) $(XZ)) \
 	$(addsuffix .tar.gz,$(VPX) $(JXL) $(HWY) $(BROTLI) $(LCMS2) $(ZIMG) $(BZIP2))
@@ -140,9 +145,16 @@ $(XZ_OUTPUTS) &: $(B)/$(XZ)/.extracted
 	install -dm755 "$(T)/share/licenses/xz"
 	install -m644 "$(B)/$(XZ)"/COPYING* "$(T)/share/licenses/xz/"
 
+$(B)/$(FFMPEG)/.patched: $(B)/$(FFMPEG)/.extracted $(FFMPEG_PATCHES) $(FFMPEG_SVG_SOURCES)
+	@set -e; for source_patch in $(FFMPEG_PATCHES); do \
+		patch --fuzz=0 -d "$(B)/$(FFMPEG)" -p1 < "$$source_patch"; \
+	done
+	install -m644 $(FFMPEG_SVG_SOURCES) "$(B)/$(FFMPEG)/libavcodec/"
+	touch "$@"
+
 # FFmpeg selects architecture-specific objects using its configured ARCH.
-$(FFMPEG_OUTPUTS) &: $(B)/$(FFMPEG)/.extracted $(DAV1D_OUTPUTS) $(VPX_OUTPUTS) $(JXL_OUTPUTS) \
-	$(ASS_OUTPUTS) $(ZIMG_OUTPUTS) $(BZIP2_OUTPUTS) $(XZ_OUTPUTS) $(RSVG_OUTPUTS) $(GNUTLS_OUTPUTS) \
+$(FFMPEG_OUTPUTS) &: $(B)/$(FFMPEG)/.patched $(DAV1D_OUTPUTS) $(VPX_OUTPUTS) $(JXL_OUTPUTS) \
+	$(ASS_OUTPUTS) $(ZIMG_OUTPUTS) $(BZIP2_OUTPUTS) $(XZ_OUTPUTS) $(LUNASVG_OUTPUTS) $(GNUTLS_OUTPUTS) \
 	$(FREETYPE_OUTPUTS) $(HARFBUZZ_OUTPUTS) $(FONTCONFIG_OUTPUTS) $(FRIBIDI_OUTPUTS) $(LIBXML2_OUTPUTS) $(T)/lib/libz.a
 	cd "$(B)/$(FFMPEG)" && $(CACHE_ENV) ./configure --prefix="$(T)" --libdir="$(T)/lib" \
 		--arch=$(TARGET_CPU) --target-os=linux --enable-cross-compile --cross-prefix="$(FFMPEG_CROSS)" \
@@ -154,7 +166,7 @@ $(FFMPEG_OUTPUTS) &: $(B)/$(FFMPEG)/.extracted $(DAV1D_OUTPUTS) $(VPX_OUTPUTS) $
 		--enable-pic --enable-static --disable-shared --disable-autodetect --enable-pthreads \
 		--disable-ffplay --disable-devices --disable-debug --disable-doc --disable-encoders \
 		--enable-encoder=rawvideo,wrapped_avframe,pcm_s16le,pcm_f32le,png \
-		--enable-libdav1d --enable-libvpx --enable-libjxl --enable-librsvg --enable-libass \
+		--enable-libdav1d --enable-libvpx --enable-libjxl --enable-lunasvg --enable-libass \
 		--enable-libfreetype --enable-libharfbuzz --enable-libfontconfig --enable-libfribidi \
 		--enable-libzimg --enable-gnutls --enable-libxml2 --enable-iconv --enable-zlib \
 		--enable-bzlib --enable-lzma

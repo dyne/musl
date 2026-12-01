@@ -29,8 +29,7 @@ retained as artifacts for 90 days, including failed builds.
 ## Source archive caching
 
 The shared source job fetches the compiler and library archives for all four
-targets and verifies them against `sources.sha256` and librsvg's `Cargo.lock`.
-Its GitHub Actions cache
+targets and verifies them against `sources.sha256`. Its GitHub Actions cache
 key covers the pinned source manifests and the fetch recipes. The build jobs
 restore the same cache and verify their selected archives again inside Alpine.
 If a cache entry is unavailable, the build's fetch step uses the pinned
@@ -99,9 +98,7 @@ using only the static SDK. The FFmpeg checks link all seven installed
 libraries using pkg-config, decode SVG bytes directly into an AVFrame, and
 exercise `ffmpeg` and `ffprobe` through pipes. The FFmpeg dependency build
 uses host NASM on x86_64 and Autoconf, Automake, and Libtool for zimg.
-Fontconfig's build requires host gperf and
-Meson 1.11 or newer. The Alpine build uses GNU tar to extract the pinned
-Rust archives, which use an XZ dictionary larger than BusyBox tar supports.
+Fontconfig's build requires host gperf and Meson 1.11 or newer.
 It also discovers installed Boost/SQLite/ZeroMQ packages through CMake, links
 GnuTLS and libsodium statically, and exercises CURVE and certificate-verified
 WSS on native x86_64. See [the dependency profile and update procedure](bitcoin.md). Native
@@ -208,8 +205,7 @@ The config.sub routing uses the same pinned bytes as before. Each published SDK
 release includes `SOURCE-ARCHIVES.tsv` with the filename, canonical origin URL,
 and SHA-256 of every source input selected for the four release builds. The URL
 identifies the pinned upstream source even when CI fetched the bytes from a
-mirror or restored them from its verified cache. The manifest includes the
-registry archives in librsvg's upstream `Cargo.lock`.
+mirror or restored them from its verified cache.
 
 The old `SOURCES_URL` mirror override has been removed; setting it no longer
 changes build downloads. For a test fixture or deliberately managed source
@@ -224,8 +220,6 @@ manifest. An explicit URL takes precedence. Existing files are verified on each 
 closed. Remove only the identified corrupt cache entry before retrying. New
 downloads use aria2 with bounded retries in a private directory beside the
 destination. A file is moved into place only after SHA-256 verification.
-The librsvg build extracts verified `.crate` archives from
-`.cache/sources/crates/` and uses Cargo's directory source in offline mode.
 
 Compiler downloads use `gcc-musl/sources/`; library downloads use
 `.cache/sources/`. `gcc-musl/sources/GNUmakefile` delegates to the compiler's
@@ -286,15 +280,11 @@ Readline uses GNU's official mirror redirect. The direct GNU FTP host stalled
 while serving the archive to GitHub Actions runners. The mirror serves the
 same release archive, which the downloader checks against the pinned SHA-256.
 
-The headless SVG stack reuses the existing GLib, FreeType, HarfBuzz, and zlib
-builds. Update the media package and Rust pins in `libs/media.mk` and the
-source manifests together. The Rust compiler, Cargo, target standard library,
-and cargo-c are build tools. Only the Rust unwind archive required by
-librsvg's static C interface is installed separately in the SDK.
-`make -C libs fetch-crates` downloads and verifies every registry crate in
-the upstream librsvg release's `Cargo.lock` using aria2. The build rechecks the
-cached archives and extracts a vendor directory for each target's offline
-Cargo build.
+LunaSVG builds as C++17 against the separately pinned static PlutoVG library.
+Update both pins in `libs/media.mk` and the source manifests. The FFmpeg
+registration patch and `libs/ffmpeg-lunasvg/` adapter enable SVG decoding
+in the bundled FFmpeg. The SDK allows embedded raster images in SVG and
+disables image references to local files.
 
 ### Repeatable upstream update procedure
 

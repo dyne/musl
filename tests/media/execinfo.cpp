@@ -1,5 +1,4 @@
 #include <execinfo.h>
-#include <librsvg/rsvg.h>
 
 #include <cstdlib>
 #include <cstring>
@@ -10,7 +9,6 @@
 }
 
 int main() {
-    if (!rsvg_handle_get_type()) return 1;
     void *frames[8];
     if (backtrace(nullptr, 0) != 0 || collect(frames, 1) != 1) return 1;
     int count = collect(frames, 8);

@@ -205,9 +205,8 @@ pinned through its immutable Gnulib blob. The old `SOURCES_URL` override is
 ignored. Build sources are selected from the committed pins.
 Local verified download caches remain available for repeat and offline builds.
 All selected compiler inputs and library caches are SHA-256 checked on builds.
-For librsvg's Cargo dependencies, the verified upstream `Cargo.lock` pins
-the registry versions and checksums. aria2 fetches the locked crates, and the
-SDK builds librsvg offline from a local vendor directory.
+LunaSVG and PlutoVG are pinned static C++ and C packages. FFmpeg uses the
+SDK's LunaSVG adapter to decode SVG into an RGBA frame.
 CI publishes `SOURCE-ARCHIVES.tsv` beside each release's SDK archives, using the
 canonical URL and SHA-256 for each downloaded build input.
 New downloads fail on HTTP errors and publish only after verification. Corrupt
