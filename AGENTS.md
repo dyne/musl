@@ -67,9 +67,9 @@ Staging is `dyne/gcc-musl/` for compiler tools and their internal
 `<tuple>/` libc sysroot, and `dyne/<tuple>/` for extra libraries, headers,
 pkg-config files and target utilities. Archives contain `dyne/` and are intended
 for extraction under `/opt`. Multiple target directories can coexist.
-The default host compiler flags require x86-64-v2, so the tools do not promise
-support for every old x86_64 CPU. The alternate shared-optim flavor uses
-`-march=native` and has stronger host/environment dependencies.
+The portable host tools and x86_64 target each use
+`-march=x86-64 -mtune=generic`. The alternate shared-optim flavor uses
+`-march=native` for host tools and has stronger host/environment dependencies.
 
 ## Build mechanics and commands
 
@@ -122,13 +122,14 @@ Current default compiler inputs: GCC **16.2.0**, binutils **2.47**, musl **1.2.6
 Linux headers **7.3.1**, GMP **6.3.0**, MPC **1.4.1**, MPFR **4.2.2** and
 config.sub revision **3d5db9ebe860**. Check both configuration variants and base
 Makefile when updating; ISL is unselected. C/C++ are enabled. The default host
-tools use static linking, -Os and x86-64-v2; NLS, sanitizer, mudflap and LTO are
+tools use static linking, `-Os` and the base x86-64 ISA. NLS, sanitizer, mudflap and LTO are
 disabled. Host ccache is used when available, including musl's in-tree xgcc and
 GCC target runtimes through STAGE_CC_WRAPPER. The frontend-content namespace
 helper also hashes the target assembler and wraps library configure/build/install commands; do not replace
 generated target compiler flags or add unsafe ccache timestamp sloppiness.
 Both flavors build musl's static archive with `-fPIC` for static-PIE linkage;
 PIE applications must compile their own objects with `-fPIE` too.
+See [the compiler policy and package exceptions](docs/maintenance.md#compiler-optimisation-and-cpu-compatibility).
 The smoke projects use `tests/cmake/RequireStaticPIE.cmake` to compile CMake's
 PIE capability probes with `-fPIE` as well. Older CMake otherwise rejects
 non-PIE ARM/RISC-V probe objects and silently omits PIE linker flags. Keep a

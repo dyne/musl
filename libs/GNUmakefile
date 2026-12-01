@@ -25,9 +25,32 @@ CC := $(CCACHE_LAUNCHER) $(TOOLCHAIN)/bin/$(ARCH)-gcc --static
 CXX := $(CCACHE_LAUNCHER) $(TOOLCHAIN)/bin/$(ARCH)-g++ --static
 AR := $(TOOLCHAIN)/bin/$(ARCH)-ar
 RANLIB := $(TOOLCHAIN)/bin/$(ARCH)-ranlib
-CFLAGS ?= -g0 -Os -fstack-protector-all -D_FORTIFY_SOURCE=2 -fno-strict-overflow
+TARGET_CPU_FLAGS ?= $(if $(filter x86_64-linux-musl,$(ARCH)),-march=x86-64 -mtune=generic)
+TARGET_OPT_FLAGS ?= -O2
+TARGET_COMMON_FLAGS = -g0 $(TARGET_CPU_FLAGS) -fstack-protector-all -D_FORTIFY_SOURCE=2 -fno-strict-overflow
+USER_CFLAGS := $(filter-out undefined default,$(origin CFLAGS))
+USER_CXXFLAGS := $(filter-out undefined default,$(origin CXXFLAGS))
+CFLAGS ?= $(TARGET_OPT_FLAGS) $(TARGET_COMMON_FLAGS)
 CXXFLAGS ?= $(CFLAGS)
 LDFLAGS ?= -static
+BUILD_CC ?= cc
+BUILD_CFLAGS ?= -O2
+
+# Configure each package explicitly. In particular, command-line flags must
+# not override its generated Makefiles or propagate into build-host generators.
+MAKEOVERRIDES :=
+unexport CFLAGS CXXFLAGS LDFLAGS
+
+# Release-optimised codecs use their own optimisation defaults unless the
+# caller supplied full flags. Ordinary Meson packages specify -O2 only once.
+UPSTREAM_CFLAGS = $(if $(USER_CFLAGS),$(CFLAGS),$(TARGET_COMMON_FLAGS))
+UPSTREAM_CXXFLAGS = $(if $(or $(USER_CXXFLAGS),$(USER_CFLAGS)),$(CXXFLAGS),$(TARGET_COMMON_FLAGS))
+MESON_OPTIMIZATION = $(if $(and $(filter -O2,$(lastword $(filter -O%,$(CFLAGS)))),$(filter -O2,$(lastword $(filter -O%,$(CXXFLAGS))))),2,plain)
+MESON_CFLAGS = $(if $(filter plain,$(MESON_OPTIMIZATION)),$(CFLAGS),$(filter-out -O%,$(CFLAGS)))
+MESON_CXXFLAGS = $(if $(filter plain,$(MESON_OPTIMIZATION)),$(CXXFLAGS),$(filter-out -O%,$(CXXFLAGS)))
+CMAKE_POLICY_CFLAGS = $(CFLAGS)
+CMAKE_POLICY_CXXFLAGS = $(CXXFLAGS)
+GMP_CPU_CONFIG = $(if $(filter x86_64-linux-musl,$(ARCH)),--enable-fat)
 export PKG_CONFIG_LIBDIR := $(T)/lib/pkgconfig:$(T)/share/pkgconfig
 export PKG_CONFIG_PATH :=
 export PKG_CONFIG_SYSROOT_DIR :=
@@ -126,12 +149,13 @@ CACHE_ENV = sh "$(R)/scripts/compiler-cache.sh" "$(CCACHE_LAUNCHER)" "$(TOOLCHAI
 comma := ,
 MESON_LAUNCHER = $(if $(CCACHE_LAUNCHER),'$(CCACHE_LAUNCHER)'$(comma))
 TARGET_CPU := $(firstword $(subst -, ,$(ARCH)))
-AUTOCONF_ENV = $(CACHE_ENV) env CC="$(CC)" CXX="$(CXX)" AR="$(AR)" RANLIB="$(RANLIB)" \
-	CFLAGS="$(CFLAGS)" CXXFLAGS="$(CXXFLAGS)" LDFLAGS="$(LDFLAGS)"
+AUTOCONF_TOOLS = $(CACHE_ENV) env CC="$(CC)" CXX="$(CXX)" AR="$(AR)" RANLIB="$(RANLIB)" LDFLAGS="$(LDFLAGS)"
+AUTOCONF_ENV = $(AUTOCONF_TOOLS) CFLAGS="$(CFLAGS)" CXXFLAGS="$(CXXFLAGS)"
+CMAKE_CONFIGURE = $(CACHE_ENV) env LDFLAGS="$(LDFLAGS)" cmake
 CMAKE_FLAGS = -G Ninja -DARCH=$(ARCH) -DROOT="$(R)" -DTARGET_PREFIX="$(T)" \
 	-DCMAKE_TOOLCHAIN_FILE="$(R)/settings.cmake" -DTOOLCHAIN_PREFIX="$(TOOLCHAIN)" \
-	-DCMAKE_INSTALL_PREFIX="$(T)" -DCMAKE_C_FLAGS="$(CFLAGS) -static" \
-	-DCMAKE_CXX_FLAGS="$(CXXFLAGS) -static" -DFORCE_STATIC=ON \
+	-DCMAKE_INSTALL_PREFIX="$(T)" -DCMAKE_C_FLAGS="$(CMAKE_POLICY_CFLAGS) -static" \
+	-DCMAKE_CXX_FLAGS="$(CMAKE_POLICY_CXXFLAGS) -static" -DFORCE_STATIC=ON \
 	-DCCACHE=$(if $(CCACHE_LAUNCHER),ON,OFF)
 
 include media.mk
@@ -154,7 +178,7 @@ build: $(OUTPUTS)
 
 $(B)/config: FORCE
 	@mkdir -p "$(B)"
-	@set -e; { $(foreach key,ARCH T TOOLCHAIN CC CXX AR RANLIB CFLAGS CXXFLAGS LDFLAGS PACKAGES ARCHIVES CCACHE_LAUNCHER SDL_PROFILE,printf '%s\n' '$(key)=$($(key))';) \
+	@set -e; { $(foreach key,ARCH T TOOLCHAIN CC CXX AR RANLIB TARGET_CPU_FLAGS TARGET_OPT_FLAGS CFLAGS CXXFLAGS LDFLAGS BUILD_CC BUILD_CFLAGS UPSTREAM_CFLAGS UPSTREAM_CXXFLAGS MESON_OPTIMIZATION GMP_CPU_CONFIG FFMPEG_OPTFLAGS DAV1D_OPTFLAGS AARCH64_JXL_OPT_FLAGS JXL_CFLAGS JXL_CXXFLAGS PACKAGES ARCHIVES CCACHE_LAUNCHER SDL_PROFILE,printf '%s\n' '$(key)=$($(key))';) \
 		sha256sum GNUmakefile media.mk ffmpeg.mk $(X11_RECIPE_INPUTS) "$(R)/settings.cmake" "$(CHECKSUMS)" "$(TOOLCHAIN)/bin/$(ARCH)-gcc"; \
 		$(foreach input,$(LIBRARY_PATCHES) $(SDL_FBDEV_SOURCE) $(PACKAGE_CMAKE) $(MEDIA_INPUTS),sha256sum "$(input)";) \
 		if test "$(TOOLCHAIN)" = "$(R)/dyne/gcc-musl" && test -f "$(R)/build/toolchain/$(ARCH)/config"; then \
@@ -187,7 +211,7 @@ $(T)/lib/libssl.a $(T)/lib/libcrypto.a &: $(B)/$(LIBSSL)/.extracted
 	$(CACHE_ENV) $(MAKE) -C "$(B)/$(LIBSSL)" install
 
 $(T)/lib/libz.a: $(B)/$(ZLIB)/.extracted
-	$(CACHE_ENV) cmake -S "$(B)/$(ZLIB)" -B "$(B)/$(ZLIB)/build" $(CMAKE_FLAGS) \
+	$(CMAKE_CONFIGURE) -S "$(B)/$(ZLIB)" -B "$(B)/$(ZLIB)/build" $(CMAKE_FLAGS) \
 		-DZLIB_COMPAT=ON -DZLIB_ENABLE_TESTS=OFF -DZLIBNG_ENABLE_TESTS=OFF \
 		-DWITH_SANITIZER=OFF -DWITH_GTEST=OFF -DBUILD_SHARED_LIBS=OFF -DCMAKE_POSITION_INDEPENDENT_CODE=ON
 	$(CACHE_ENV) cmake --build "$(B)/$(ZLIB)/build" --parallel $(JOBS)
@@ -207,7 +231,7 @@ $(LIBFFI_OUTPUTS) &: $(B)/$(LIBFFI)/.extracted
 	install -Dm644 "$(B)/$(LIBFFI)/LICENSE" "$(T)/share/licenses/libffi/LICENSE"
 
 $(PCRE2_OUTPUTS) &: $(B)/$(PCRE2)/.extracted
-	$(CACHE_ENV) cmake -S "$(B)/$(PCRE2)" -B "$(B)/$(PCRE2)/build" $(CMAKE_FLAGS) \
+	$(CMAKE_CONFIGURE) -S "$(B)/$(PCRE2)" -B "$(B)/$(PCRE2)/build" $(CMAKE_FLAGS) \
 		-DCMAKE_INSTALL_LIBDIR=lib -DBUILD_SHARED_LIBS=OFF -DBUILD_STATIC_LIBS=ON \
 		-DCMAKE_POSITION_INDEPENDENT_CODE=ON -DPCRE2_BUILD_PCRE2GREP=OFF -DPCRE2_BUILD_TESTS=OFF
 	$(CACHE_ENV) cmake --build "$(B)/$(PCRE2)/build" --parallel $(JOBS)
@@ -233,7 +257,7 @@ $(LIBUUID_OUTPUTS) &: $(B)/$(LIBUUID)/.extracted
 # Compile the database with a native file binary from the same pinned release.
 $(LIBMAGIC_DIR)/host/magic/magic.mgc: $(LIBMAGIC_DIR)/.extracted
 	mkdir -p "$(LIBMAGIC_DIR)/host"
-	cd "$(LIBMAGIC_DIR)/host" && env CC=cc CFLAGS=-O2 CPPFLAGS='' LDFLAGS='' LIBS='' \
+	cd "$(LIBMAGIC_DIR)/host" && env CC="$(BUILD_CC)" CFLAGS="$(BUILD_CFLAGS)" CPPFLAGS='' LDFLAGS='' LIBS='' \
 		../configure $(LIBMAGIC_FLAGS) --disable-zlib
 	$(MAKE) -C "$(LIBMAGIC_DIR)/host/src" -j$(JOBS)
 	$(MAKE) -C "$(LIBMAGIC_DIR)/host/magic" magic.mgc
@@ -266,9 +290,10 @@ $(GLIB_OUTPUTS) &: $(B)/$(GLIB)/.extracted $(LIBFFI_OUTPUTS) $(PCRE2_OUTPUTS) $(
 		"cpu_family = '$(TARGET_CPU)'" "cpu = '$(TARGET_CPU)'"; \
 	  printf '%s\n' '[properties]' 'needs_exe_wrapper = true' "pkg_config_libdir = '$(PKG_CONFIG_LIBDIR)'"; \
 	} > "$(B)/$(GLIB)/cross.ini"
-	$(CACHE_ENV) env CFLAGS="$(CFLAGS)" CXXFLAGS="$(CXXFLAGS)" LDFLAGS="$(LDFLAGS)" \
+	$(CACHE_ENV) env CFLAGS="$(MESON_CFLAGS)" CXXFLAGS="$(MESON_CXXFLAGS)" LDFLAGS="$(LDFLAGS)" \
 		meson setup "$(B)/$(GLIB)/build" "$(B)/$(GLIB)" --cross-file "$(B)/$(GLIB)/cross.ini" \
-		--prefix "$(T)" --libdir lib --default-library static --wrap-mode nodownload \
+		--prefix "$(T)" --libdir lib --buildtype release -Doptimization=$(MESON_OPTIMIZATION) \
+		--default-library static --wrap-mode nodownload \
 		-Db_staticpic=true -Dpkgconfig.relocatable=true -Dtests=false -Dintrospection=disabled \
 		-Dnls=disabled -Ddocumentation=false -Dman-pages=disabled -Dlibelf=disabled \
 		-Dlibmount=disabled -Dselinux=disabled -Dsysprof=disabled -Ddtrace=disabled -Dsystemtap=disabled
@@ -278,14 +303,14 @@ $(GLIB_OUTPUTS) &: $(B)/$(GLIB)/.extracted $(LIBFFI_OUTPUTS) $(PCRE2_OUTPUTS) $(
 	install -Dm644 "$(B)/$(GLIB)/subprojects/gvdb/COPYING" "$(T)/share/licenses/glib/gvdb/COPYING"
 
 $(T)/lib/libssh2.a: $(B)/$(SSH2)/.extracted $(T)/lib/libssl.a $(T)/lib/libcrypto.a $(T)/lib/libz.a
-	$(CACHE_ENV) cmake -S "$(B)/$(SSH2)" -B "$(B)/$(SSH2)/build" $(CMAKE_FLAGS) \
+	$(CMAKE_CONFIGURE) -S "$(B)/$(SSH2)" -B "$(B)/$(SSH2)/build" $(CMAKE_FLAGS) \
 		-DBUILD_SHARED_LIBS=OFF -DBUILD_TESTING=OFF -DBUILD_EXAMPLES=OFF -DCRYPTO_BACKEND=OpenSSL \
 		-DENABLE_ZLIB_COMPRESSION=ON
 	$(CACHE_ENV) cmake --build "$(B)/$(SSH2)/build" --parallel $(JOBS)
 	$(CACHE_ENV) cmake --install "$(B)/$(SSH2)/build"
 
 $(T)/lib/libcurl.a: $(B)/$(CURL)/.extracted $(T)/lib/libssl.a $(T)/lib/libcrypto.a $(T)/lib/libz.a $(T)/lib/libssh2.a
-	$(CACHE_ENV) cmake -S "$(B)/$(CURL)" -B "$(B)/$(CURL)/build" $(CMAKE_FLAGS) \
+	$(CMAKE_CONFIGURE) -S "$(B)/$(CURL)" -B "$(B)/$(CURL)/build" $(CMAKE_FLAGS) \
 		-DBUILD_SHARED_LIBS=OFF -DBUILD_STATIC_LIBS=ON -DBUILD_STATIC_CURL=ON \
 		-DCURL_LTO=OFF -DENABLE_THREADED_RESOLVER=ON -DCURL_USE_LIBPSL=OFF \
 		-DBUILD_LIBCURL_DOCS=OFF -DBUILD_MISC_DOCS=OFF -DENABLE_CURL_MANUAL=OFF \
@@ -294,8 +319,13 @@ $(T)/lib/libcurl.a: $(B)/$(CURL)/.extracted $(T)/lib/libssl.a $(T)/lib/libcrypto
 	$(CACHE_ENV) cmake --build "$(B)/$(CURL)/build" --parallel $(JOBS)
 	$(CACHE_ENV) cmake --install "$(B)/$(CURL)/build"
 
+# Non-empty blanks keep ncurses' native-build branch from falling back to
+# target preprocessor and linker flags for its generators.
 $(T)/lib/libncursesw.a: $(B)/$(NCURSES)/.extracted
-	cd "$(B)/$(NCURSES)" && $(AUTOCONF_ENV) CFLAGS="$(CFLAGS) -fPIC" ./configure --prefix="$(T)" \
+	cd "$(B)/$(NCURSES)" && $(AUTOCONF_ENV) CFLAGS="$(CFLAGS) -fPIC" \
+		BUILD_CC="$(BUILD_CC)" BUILD_CPP="$(BUILD_CC) -E" BUILD_CFLAGS=" $(BUILD_CFLAGS)" \
+		BUILD_CPPFLAGS=' ' BUILD_LDFLAGS=' ' BUILD_LIBS=' ' \
+		./configure --prefix="$(T)" \
 		--build=x86_64-linux-musl --host=$(ARCH) --enable-widec \
 		--with-normal --without-shared --without-cxx-binding --without-ada \
 		--without-debug --without-tests --without-progs --disable-db-install \
@@ -338,7 +368,7 @@ $(T)/lib/libkyotocabinet.a: $(B)/$(KYOTOCAB)/.extracted
 		CFLAGS="$(CFLAGS) -fPIC -fsigned-char" CXXFLAGS="$(CXXFLAGS) -fPIC -fsigned-char"
 
 $(T)/bin/ccache: $(B)/$(CCACHE)/.extracted
-	$(CACHE_ENV) cmake -S "$(B)/$(CCACHE)" -B "$(B)/$(CCACHE)/build" $(CMAKE_FLAGS) \
+	$(CMAKE_CONFIGURE) -S "$(B)/$(CCACHE)" -B "$(B)/$(CCACHE)/build" $(CMAKE_FLAGS) \
 		-DHTTP_STORAGE_BACKEND=OFF -DENABLE_TESTING=OFF -DREDIS_STORAGE_BACKEND=OFF -DSTATIC_LINK=ON
 	$(CACHE_ENV) cmake --build "$(B)/$(CCACHE)/build" --parallel $(JOBS)
 	$(CACHE_ENV) cmake --install "$(B)/$(CCACHE)/build"
@@ -346,7 +376,7 @@ $(T)/bin/ccache: $(B)/$(CCACHE)/.extracted
 # Upstream's Bitcoin-compatible header-only profile supplies relocatable CMake
 # packages. Also install the complete header tree, without compiled Boost libs.
 $(BOOST_OUTPUTS) &: $(B)/$(BOOST)/.extracted
-	$(CACHE_ENV) cmake -S "$(B)/$(BOOST)" -B "$(B)/$(BOOST)/build" $(CMAKE_FLAGS) \
+	$(CMAKE_CONFIGURE) -S "$(B)/$(BOOST)" -B "$(B)/$(BOOST)/build" $(CMAKE_FLAGS) \
 		-DCMAKE_INSTALL_LIBDIR=lib -DBOOST_INCLUDE_LIBRARIES="multi_index;test" \
 		-DBOOST_TEST_HEADERS_ONLY=ON -DBOOST_ENABLE_MPI=OFF -DBOOST_ENABLE_PYTHON=OFF \
 		-DBOOST_INSTALL_LAYOUT=system -DBUILD_TESTING=OFF -DCMAKE_DISABLE_FIND_PACKAGE_ICU=ON
@@ -358,7 +388,7 @@ $(BOOST_OUTPUTS) &: $(B)/$(BOOST)/.extracted
 	cp "$(B)/$(BOOST)/LICENSE_1_0.txt" "$(T)/share/licenses/boost/"
 
 $(SQLITE_OUTPUTS) &: $(B)/$(SQLITE)/.extracted
-	cd "$(B)/$(SQLITE)" && $(AUTOCONF_ENV) CC_FOR_BUILD=gcc \
+	cd "$(B)/$(SQLITE)" && $(AUTOCONF_ENV) CC_FOR_BUILD="$(BUILD_CC) $(BUILD_CFLAGS)" \
 		CFLAGS="$(CFLAGS) -fPIC -DSQLITE_DQS=0 -DSQLITE_DEFAULT_MEMSTATUS=0" \
 		./configure --prefix="$(T)" --libdir="$(T)/lib" --build=x86_64-linux-musl --host=$(ARCH) \
 		--disable-shared --disable-readline --disable-load-extension
@@ -370,8 +400,9 @@ $(SQLITE_OUTPUTS) &: $(B)/$(SQLITE)/.extracted
 
 # GCC's host GMP is separate: applications need an ARCH-targeted copy.
 $(GMP_OUTPUTS) &: $(B)/$(GMP)/.extracted
-	cd "$(B)/$(GMP)" && $(AUTOCONF_ENV) CFLAGS="$(CFLAGS) -std=gnu17" ./configure --prefix="$(T)" --libdir="$(T)/lib" \
-		--build=x86_64-linux-musl --host=$(ARCH) --disable-shared --enable-static --with-pic
+	cd "$(B)/$(GMP)" && $(AUTOCONF_ENV) CFLAGS="$(CFLAGS) -std=gnu17" CC_FOR_BUILD="$(BUILD_CC) $(BUILD_CFLAGS)" \
+		./configure --prefix="$(T)" --libdir="$(T)/lib" \
+		--build=x86_64-linux-musl --host=$(ARCH) --disable-shared --enable-static --with-pic $(GMP_CPU_CONFIG)
 	$(CACHE_ENV) $(MAKE) -C "$(B)/$(GMP)" -j$(JOBS)
 	$(CACHE_ENV) $(MAKE) -C "$(B)/$(GMP)" install
 	sed -i -e 's|^prefix=.*|prefix=$${pcfiledir}/../..|' \
@@ -384,6 +415,7 @@ $(GMP_OUTPUTS) &: $(B)/$(GMP)/.extracted
 # FFmpeg's AArch64 link exceeds the GOT limit of Nettle's default -fpic.
 $(NETTLE_OUTPUTS) &: $(B)/$(NETTLE)/.extracted $(GMP_OUTPUTS)
 	cd "$(B)/$(NETTLE)" && $(AUTOCONF_ENV) CPPFLAGS="-I$(T)/include" \
+		CC_FOR_BUILD="$(BUILD_CC) $(BUILD_CFLAGS)" \
 		$(if $(filter aarch64,$(TARGET_CPU)),lsh_cv_sys_ccpic=-fPIC) \
 		LDFLAGS="$(LDFLAGS) -L$(T)/lib" ./configure --prefix="$(T)" --libdir="$(T)/lib" \
 		--build=x86_64-linux-musl --host=$(ARCH) --disable-shared --enable-static --enable-pic --disable-documentation
@@ -430,7 +462,7 @@ $(B)/$(ZMQ)/.patched: $(B)/$(ZMQ)/.extracted $(ZMQ_PATCHES)
 	touch "$@"
 
 $(ZMQ_OUTPUTS) &: $(B)/$(ZMQ)/.patched $(GNUTLS_OUTPUTS) $(SODIUM_OUTPUTS)
-	$(CACHE_ENV) cmake -S "$(B)/$(ZMQ)" -B "$(B)/$(ZMQ)/build" $(CMAKE_FLAGS) \
+	$(CMAKE_CONFIGURE) -S "$(B)/$(ZMQ)" -B "$(B)/$(ZMQ)/build" $(CMAKE_FLAGS) \
 		-DCMAKE_INSTALL_LIBDIR=lib -DCMAKE_POSITION_INDEPENDENT_CODE=ON \
 		-DBUILD_SHARED=OFF -DBUILD_STATIC=ON -DBUILD_TESTS=OFF -DZMQ_BUILD_TESTS=OFF \
 		-DWITH_DOCS=OFF -DENABLE_CPACK=OFF -DENABLE_DRAFTS=ON -DENABLE_CURVE=ON \
@@ -453,7 +485,7 @@ $(B)/$(SDL)/.fbdev-patched: $(B)/$(SDL)/.extracted
 
 # Keep offscreen and direct framebuffer rendering in both profiles.
 $(SDL_OUTPUTS) &: $(B)/$(SDL)/.fbdev-patched $(SDL_X11_INPUTS)
-	$(CACHE_ENV) cmake -S "$(B)/$(SDL)" -B "$(B)/$(SDL)/build" $(CMAKE_FLAGS) \
+	$(CMAKE_CONFIGURE) -S "$(B)/$(SDL)" -B "$(B)/$(SDL)/build" $(CMAKE_FLAGS) \
 		-DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_LIBDIR=lib -DCMAKE_POSITION_INDEPENDENT_CODE=ON \
 		-DSDL_SHARED=OFF -DSDL_STATIC=ON -DSDL_RELOCATABLE=ON -DSDL_DEPS_SHARED=OFF \
 		-DSDL_TESTS=OFF -DSDL_TEST_LIBRARY=OFF -DSDL_EXAMPLES=OFF -DSDL_INSTALL_CPACK=OFF \
@@ -469,7 +501,7 @@ $(SDL_OUTPUTS) &: $(B)/$(SDL)/.fbdev-patched $(SDL_X11_INPUTS)
 	cp "$(B)/$(SDL)/LICENSE.txt" "$(T)/share/licenses/SDL3/"
 
 $(SDLIMAGE_OUTPUTS) &: $(B)/$(SDLIMAGE)/.extracted $(SDL_OUTPUTS)
-	$(CACHE_ENV) cmake -S "$(B)/$(SDLIMAGE)" -B "$(B)/$(SDLIMAGE)/build" $(CMAKE_FLAGS) \
+	$(CMAKE_CONFIGURE) -S "$(B)/$(SDLIMAGE)" -B "$(B)/$(SDLIMAGE)/build" $(CMAKE_FLAGS) \
 		-DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_LIBDIR=lib -DCMAKE_POSITION_INDEPENDENT_CODE=ON -DBUILD_SHARED_LIBS=OFF \
 		-DSDLIMAGE_VENDORED=OFF -DSDLIMAGE_DEPS_SHARED=OFF -DSDLIMAGE_RELOCATABLE=ON \
 		-DSDLIMAGE_BACKEND_STB=ON -DSDLIMAGE_PNG_LIBPNG=OFF -DSDLIMAGE_AVIF=OFF \
@@ -485,7 +517,7 @@ $(SDLIMAGE_OUTPUTS) &: $(B)/$(SDLIMAGE)/.extracted $(SDL_OUTPUTS)
 # HarfBuzz uses FreeType's rasterizer; disable FreeType's reverse dependency to
 # keep an acyclic static dependency graph. Reuse our target zlib for .gz fonts.
 $(FREETYPE_OUTPUTS) &: $(B)/$(FREETYPE)/.extracted $(T)/lib/libz.a
-	$(CACHE_ENV) cmake -S "$(B)/$(FREETYPE)" -B "$(B)/$(FREETYPE)/build" $(CMAKE_FLAGS) \
+	$(CMAKE_CONFIGURE) -S "$(B)/$(FREETYPE)" -B "$(B)/$(FREETYPE)/build" $(CMAKE_FLAGS) \
 		-DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_LIBDIR=lib -DCMAKE_POSITION_INDEPENDENT_CODE=ON -DBUILD_SHARED_LIBS=OFF \
 		-DFT_REQUIRE_ZLIB=ON -DFT_DISABLE_BZIP2=ON -DFT_DISABLE_PNG=ON \
 		-DFT_DISABLE_HARFBUZZ=ON -DFT_DISABLE_BROTLI=ON
@@ -502,7 +534,7 @@ $(B)/$(HARFBUZZ)/.patched: $(B)/$(HARFBUZZ)/.extracted $(HARFBUZZ_PATCHES)
 	touch "$@"
 
 $(HARFBUZZ_OUTPUTS) &: $(B)/$(HARFBUZZ)/.patched $(FREETYPE_OUTPUTS)
-	$(CACHE_ENV) cmake -S "$(B)/$(HARFBUZZ)" -B "$(B)/$(HARFBUZZ)/build" $(CMAKE_FLAGS) \
+	$(CMAKE_CONFIGURE) -S "$(B)/$(HARFBUZZ)" -B "$(B)/$(HARFBUZZ)/build" $(CMAKE_FLAGS) \
 		-DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_LIBDIR=lib -DCMAKE_POSITION_INDEPENDENT_CODE=ON -DBUILD_SHARED_LIBS=OFF \
 		-DHB_HAVE_FREETYPE=ON -DHB_HAVE_CAIRO=OFF -DHB_HAVE_GLIB=OFF -DHB_HAVE_ICU=OFF -DHB_HAVE_GRAPHITE2=OFF \
 		-DHB_BUILD_UTILS=OFF -DHB_BUILD_SUBSET=OFF -DHB_BUILD_RASTER=OFF -DHB_BUILD_VECTOR=OFF -DHB_BUILD_GPU=OFF \
@@ -517,7 +549,7 @@ $(HARFBUZZ_OUTPUTS) &: $(B)/$(HARFBUZZ)/.patched $(FREETYPE_OUTPUTS)
 	cp "$(B)/$(HARFBUZZ)/COPYING" "$(T)/share/licenses/harfbuzz/"
 
 $(SDLTTF_OUTPUTS) &: $(B)/$(SDLTTF)/.extracted $(SDL_OUTPUTS) $(FREETYPE_OUTPUTS) $(HARFBUZZ_OUTPUTS)
-	$(CACHE_ENV) cmake -S "$(B)/$(SDLTTF)" -B "$(B)/$(SDLTTF)/build" $(CMAKE_FLAGS) \
+	$(CMAKE_CONFIGURE) -S "$(B)/$(SDLTTF)" -B "$(B)/$(SDLTTF)/build" $(CMAKE_FLAGS) \
 		-DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_LIBDIR=lib -DCMAKE_POSITION_INDEPENDENT_CODE=ON -DBUILD_SHARED_LIBS=OFF \
 		-DSDLTTF_VENDORED=OFF -DSDLTTF_HARFBUZZ=ON -DSDLTTF_PLUTOSVG=OFF \
 		-DSDLTTF_RELOCATABLE=ON -DSDLTTF_SAMPLES=OFF -DSDLTTF_INSTALL_CPACK=OFF
@@ -529,7 +561,7 @@ $(SDLTTF_OUTPUTS) &: $(B)/$(SDLTTF)/.extracted $(SDL_OUTPUTS) $(FREETYPE_OUTPUTS
 # Upstream intentionally ships source files rather than a CMake package.
 # Bundle only the SDL3 platform/SDL_Renderer3 backends; fonts use bundled stb.
 $(IMGUI_OUTPUTS) &: $(B)/$(IMGUI)/.extracted $(SDL_OUTPUTS)
-	$(CACHE_ENV) cmake -S cmake/imgui -B "$(B)/$(IMGUI)/build" $(CMAKE_FLAGS) \
+	$(CMAKE_CONFIGURE) -S cmake/imgui -B "$(B)/$(IMGUI)/build" $(CMAKE_FLAGS) \
 		-DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_LIBDIR=lib -DCMAKE_POSITION_INDEPENDENT_CODE=ON \
 		-DIMGUI_SOURCE_DIR="$(B)/$(IMGUI)" -DIMGUI_VERSION="$(patsubst imgui-%,%,$(IMGUI))"
 	$(CACHE_ENV) cmake --build "$(B)/$(IMGUI)/build" --parallel $(JOBS)

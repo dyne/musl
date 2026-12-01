@@ -55,10 +55,11 @@ $(MEDIA_CROSS): $(B)/config
 	  printf '%s\n' '[properties]' 'needs_exe_wrapper = true' "pkg_config_libdir = '$(PKG_CONFIG_LIBDIR)'"; \
 	} > "$@"
 
-MEDIA_ENV = $(CACHE_ENV) env CFLAGS="$(CFLAGS)" CXXFLAGS="$(CXXFLAGS)" LDFLAGS="$(LDFLAGS) -L$(T)/lib"
+MEDIA_ENV = $(CACHE_ENV) env CFLAGS="$(MESON_CFLAGS)" CXXFLAGS="$(MESON_CXXFLAGS)" LDFLAGS="$(LDFLAGS) -L$(T)/lib"
 media-setup = meson setup "$(B)/$(1)/build" "$(B)/$(1)" --cross-file "$(MEDIA_CROSS)" \
 	--prefix "$(T)" --libdir lib --buildtype release --default-library static --wrap-mode nodownload \
 	-Db_staticpic=true -Dpkgconfig.relocatable=true
+media-ordinary-setup = $(call media-setup,$(1)) -Doptimization=$(MESON_OPTIMIZATION)
 
 define media-install
 $(CACHE_ENV) meson compile -C "$(B)/$(1)/build" -j $(JOBS)
@@ -73,12 +74,12 @@ $(EXECINFO_OUTPUTS) &: $(B)/config $(MEDIA_INPUTS)
 	install -Dm644 execinfo/execinfo.pc "$(T)/lib/pkgconfig/execinfo.pc"
 
 $(PIXMAN_OUTPUTS) &: $(B)/$(PIXMAN)/.extracted $(MEDIA_CROSS)
-	$(MEDIA_ENV) $(call media-setup,$(PIXMAN)) -Dtests=disabled -Ddemos=disabled -Dgtk=disabled -Dlibpng=disabled
+	$(MEDIA_ENV) $(call media-ordinary-setup,$(PIXMAN)) -Dtests=disabled -Ddemos=disabled -Dgtk=disabled -Dlibpng=disabled
 	$(call media-install,$(PIXMAN))
 	install -Dm644 "$(B)/$(PIXMAN)/COPYING" "$(T)/share/licenses/pixman/COPYING"
 
 $(LIBPNG_OUTPUTS) &: $(B)/$(LIBPNG)/.extracted $(T)/lib/libz.a
-	$(CACHE_ENV) cmake -S "$(B)/$(LIBPNG)" -B "$(B)/$(LIBPNG)/build" $(CMAKE_FLAGS) \
+	$(CMAKE_CONFIGURE) -S "$(B)/$(LIBPNG)" -B "$(B)/$(LIBPNG)/build" $(CMAKE_FLAGS) \
 		-DCMAKE_INSTALL_LIBDIR=lib -DCMAKE_POSITION_INDEPENDENT_CODE=ON -DZLIB_ROOT="$(T)" \
 		-DPNG_SHARED=OFF -DPNG_STATIC=ON -DPNG_TESTS=OFF -DPNG_TOOLS=OFF
 	$(CACHE_ENV) cmake --build "$(B)/$(LIBPNG)/build" --parallel $(JOBS)
@@ -86,7 +87,7 @@ $(LIBPNG_OUTPUTS) &: $(B)/$(LIBPNG)/.extracted $(T)/lib/libz.a
 	install -Dm644 "$(B)/$(LIBPNG)/LICENSE" "$(T)/share/licenses/libpng/LICENSE"
 
 $(LIBXML2_OUTPUTS) &: $(B)/$(LIBXML2)/.extracted
-	$(CACHE_ENV) cmake -S "$(B)/$(LIBXML2)" -B "$(B)/$(LIBXML2)/build" $(CMAKE_FLAGS) \
+	$(CMAKE_CONFIGURE) -S "$(B)/$(LIBXML2)" -B "$(B)/$(LIBXML2)/build" $(CMAKE_FLAGS) \
 		-DCMAKE_INSTALL_LIBDIR=lib -DCMAKE_POSITION_INDEPENDENT_CODE=ON -DBUILD_SHARED_LIBS=OFF \
 		-DLIBXML2_WITH_PROGRAMS=OFF -DLIBXML2_WITH_TESTS=OFF -DLIBXML2_WITH_MODULES=OFF
 	$(CACHE_ENV) cmake --build "$(B)/$(LIBXML2)/build" --parallel $(JOBS)
@@ -94,7 +95,7 @@ $(LIBXML2_OUTPUTS) &: $(B)/$(LIBXML2)/.extracted
 	install -Dm644 "$(B)/$(LIBXML2)/Copyright" "$(T)/share/licenses/libxml2/Copyright"
 
 $(FONTCONFIG_OUTPUTS) &: $(B)/$(FONTCONFIG)/.extracted $(MEDIA_CROSS) $(FREETYPE_OUTPUTS) $(LIBXML2_OUTPUTS)
-	$(MEDIA_ENV) $(call media-setup,$(FONTCONFIG)) \
+	$(MEDIA_ENV) $(call media-ordinary-setup,$(FONTCONFIG)) \
 		-Dxml-backend=libxml2 -Dcache-build=disabled -Ddoc=disabled -Dnls=disabled -Dtests=disabled -Dtools=disabled \
 		-Dbaseconfig-dir=/etc/fonts -Dtemplate-dir=/etc/fonts/conf.avail -Dcache-dir=/var/cache/fontconfig
 	$(CACHE_ENV) meson compile -C "$(B)/$(FONTCONFIG)/build" -j $(JOBS)
@@ -105,13 +106,13 @@ $(FONTCONFIG_OUTPUTS) &: $(B)/$(FONTCONFIG)/.extracted $(MEDIA_CROSS) $(FREETYPE
 	install -Dm644 "$(B)/$(FONTCONFIG)/COPYING" "$(T)/share/licenses/fontconfig/COPYING"
 
 $(FRIBIDI_OUTPUTS) &: $(B)/$(FRIBIDI)/.extracted $(MEDIA_CROSS)
-	$(MEDIA_ENV) $(call media-setup,$(FRIBIDI)) -Dbin=false -Ddocs=false -Dtests=false
+	$(MEDIA_ENV) $(call media-ordinary-setup,$(FRIBIDI)) -Dbin=false -Ddocs=false -Dtests=false
 	$(call media-install,$(FRIBIDI))
 	install -Dm644 "$(B)/$(FRIBIDI)/COPYING" "$(T)/share/licenses/fribidi/COPYING"
 
 $(CAIRO_OUTPUTS) &: $(B)/$(CAIRO)/.extracted $(MEDIA_CROSS) $(PIXMAN_OUTPUTS) $(LIBPNG_OUTPUTS) \
 	$(FONTCONFIG_OUTPUTS) $(FREETYPE_OUTPUTS) $(GLIB_OUTPUTS) $(T)/lib/libz.a
-	$(MEDIA_ENV) $(call media-setup,$(CAIRO)) \
+	$(MEDIA_ENV) $(call media-ordinary-setup,$(CAIRO)) \
 		-Dpng=enabled -Dglib=enabled -Dfontconfig=enabled -Dfreetype=enabled -Dzlib=enabled \
 		-Dxlib=disabled -Dxcb=disabled -Dxlib-xcb=disabled -Dgtk2-utils=disabled \
 		-Dlzo=disabled -Dspectre=disabled -Dtests=disabled
@@ -122,14 +123,14 @@ $(CAIRO_OUTPUTS) &: $(B)/$(CAIRO)/.extracted $(MEDIA_CROSS) $(PIXMAN_OUTPUTS) $(
 # Pango's tools link statically while the unprepared sysroot still contains libatomic.so.
 $(PANGO_OUTPUTS) &: $(B)/$(PANGO)/.extracted $(MEDIA_CROSS) $(CAIRO_OUTPUTS) $(FONTCONFIG_OUTPUTS) \
 	$(FREETYPE_OUTPUTS) $(FRIBIDI_OUTPUTS) $(HARFBUZZ_OUTPUTS) $(GLIB_OUTPUTS)
-	$(MEDIA_ENV) $(call media-setup,$(PANGO)) \
+	$(MEDIA_ENV) $(call media-ordinary-setup,$(PANGO)) \
 		-Dprefer_static=true -Dcairo=enabled -Dfontconfig=enabled -Dfreetype=enabled -Dlibthai=disabled -Dxft=disabled \
 		-Dintrospection=disabled -Dbuild-testsuite=false -Dbuild-examples=false
 	$(call media-install,$(PANGO))
 	install -Dm644 "$(B)/$(PANGO)/COPYING" "$(T)/share/licenses/pango/COPYING"
 
 $(PLUTOVG_OUTPUTS) &: $(B)/$(PLUTOVG)/.extracted
-	$(CACHE_ENV) cmake -S "$(B)/$(PLUTOVG)" -B "$(B)/$(PLUTOVG)/build" $(CMAKE_FLAGS) \
+	$(CMAKE_CONFIGURE) -S "$(B)/$(PLUTOVG)" -B "$(B)/$(PLUTOVG)/build" $(CMAKE_FLAGS) \
 		-DCMAKE_INSTALL_LIBDIR=lib -DBUILD_SHARED_LIBS=OFF -DCMAKE_POSITION_INDEPENDENT_CODE=ON \
 		-DPLUTOVG_BUILD_EXAMPLES=OFF
 	$(CACHE_ENV) cmake --build "$(B)/$(PLUTOVG)/build" --parallel $(JOBS)
@@ -145,7 +146,7 @@ $(B)/$(LUNASVG)/.patched: $(B)/$(LUNASVG)/.extracted $(LUNASVG_PATCHES)
 	touch "$@"
 
 $(LUNASVG_OUTPUTS) &: $(B)/$(LUNASVG)/.patched $(PLUTOVG_OUTPUTS)
-	$(CACHE_ENV) cmake -S "$(B)/$(LUNASVG)" -B "$(B)/$(LUNASVG)/build" $(CMAKE_FLAGS) \
+	$(CMAKE_CONFIGURE) -S "$(B)/$(LUNASVG)" -B "$(B)/$(LUNASVG)/build" $(CMAKE_FLAGS) \
 		-DCMAKE_INSTALL_LIBDIR=lib -DBUILD_SHARED_LIBS=OFF -DCMAKE_POSITION_INDEPENDENT_CODE=ON \
 		-DLUNASVG_BUILD_EXAMPLES=OFF -DUSE_SYSTEM_PLUTOVG=ON \
 		-DLUNASVG_DISABLE_EXTERNAL_RESOURCES=ON

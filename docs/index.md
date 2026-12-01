@@ -22,7 +22,7 @@ features:
     details: Built with recent GNU tools and musl-libc releases, libreSSL, ZLib-ng, libCURL, etc.
 
   - title: 🤏 Optimized for size
-    details: Stripped and compiled with -Os to fit anywhere and produce the smallest binaries possible.
+    details: Stripped, statically linked host tools use -Os. Bundled target libraries use -O2 or their upstream performance settings.
 
   - title: 🦾 Latest C++ support
     details: Includes libstdc++ and libatomic to support modern C++17 and C++20 code.
