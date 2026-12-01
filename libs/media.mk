@@ -5,32 +5,17 @@ FONTCONFIG ?= fontconfig-2.18.4
 FRIBIDI ?= fribidi-1.0.18
 CAIRO ?= cairo-1.18.6
 PANGO ?= pango-1.58.2
-RSVG ?= librsvg-2.62.4
+LUNASVG ?= lunasvg-3.5.0
+PLUTOVG ?= plutovg-1.3.3
 ALSA ?= alsa-lib-1.2.16.1
 
-RUST_VERSION ?= 1.96.1
-RUST_HOST ?= $(if $(shell getconf GNU_LIBC_VERSION 2>/dev/null),x86_64-unknown-linux-gnu,x86_64-unknown-linux-musl)
-CARGO_C ?= cargo-c-0.10.28-x86_64-unknown-linux-musl
-RSVG_CARGO_HOME := $(B)/cargo
-RSVG_CARGO_SOURCES := $(R)/scripts/cargo-sources.py
-RUST_TARGET_x86_64-linux-musl := x86_64-unknown-linux-musl
-RUST_TARGET_aarch64-linux-musl := aarch64-unknown-linux-musl
-RUST_TARGET_arm-linux-musleabihf := arm-unknown-linux-musleabihf
-RUST_TARGET_riscv64-linux-musl := riscv64gc-unknown-linux-musl
-RUST_TARGET := $(RUST_TARGET_$(ARCH))
-RUST_DIST := rustc-$(RUST_VERSION)-$(RUST_HOST) cargo-$(RUST_VERSION)-$(RUST_HOST) \
-	$(sort rust-std-$(RUST_VERSION)-$(RUST_HOST) rust-std-$(RUST_VERSION)-$(RUST_TARGET))
-RUST_DIR := $(B)/rust
-RUST_STAMP := $(RUST_DIR)/.installed
-RUST_TARGET_ENV := $(subst -,_,$(RUST_TARGET))
-RUST_CARGO_ENV := $(shell printf '%s' '$(RUST_TARGET_ENV)' | tr '[:lower:]' '[:upper:]')
-RSVG_PATCHES := $(sort $(wildcard patches/$(RSVG)/*.patch))
+LUNASVG_PATCHES := $(sort $(wildcard patches/$(LUNASVG)/*.patch))
 MEDIA_INPUTS := $(sort $(wildcard execinfo/*))
-LIBRARY_PATCHES += $(RSVG_PATCHES)
+LIBRARY_PATCHES += $(LUNASVG_PATCHES)
 
-MEDIA_PACKAGES := $(PIXMAN) $(LIBPNG) $(LIBXML2) $(FONTCONFIG) $(FRIBIDI) $(CAIRO) $(PANGO) $(RSVG) $(ALSA)
-MEDIA_ARCHIVES := $(addsuffix .tar.xz,$(filter-out $(LIBPNG) $(ALSA),$(MEDIA_PACKAGES)) $(RUST_DIST)) \
-	$(LIBPNG).tar.gz $(ALSA).tar.bz2 $(CARGO_C).tar.gz
+MEDIA_PACKAGES := $(PIXMAN) $(LIBPNG) $(LIBXML2) $(FONTCONFIG) $(FRIBIDI) $(CAIRO) $(PANGO) $(LUNASVG) $(PLUTOVG) $(ALSA)
+MEDIA_ARCHIVES := $(addsuffix .tar.xz,$(filter-out $(LIBPNG) $(LUNASVG) $(PLUTOVG) $(ALSA),$(MEDIA_PACKAGES))) \
+	$(addsuffix .tar.gz,$(LIBPNG) $(LUNASVG) $(PLUTOVG)) $(ALSA).tar.bz2
 PACKAGES += $(MEDIA_PACKAGES)
 ARCHIVES += $(MEDIA_ARCHIVES)
 
@@ -47,13 +32,15 @@ CAIRO_OUTPUTS := $(addprefix $(T)/lib/lib,$(addsuffix .a,cairo cairo-gobject)) \
 PANGO_OUTPUTS := $(addprefix $(T)/lib/lib,$(addsuffix -1.0.a,pango pangocairo pangoft2)) \
 	$(addprefix $(T)/include/pango-1.0/pango/,pango.h pangocairo.h pangoft2.h) \
 	$(addprefix $(T)/lib/pkgconfig/,$(addsuffix .pc,pango pangocairo pangoft2))
-RSVG_OUTPUTS := $(T)/lib/librsvg-2.a $(T)/include/librsvg-2.0/librsvg/rsvg.h \
-	$(T)/include/librsvg-2.0/librsvg/rsvg-cairo.h $(T)/lib/pkgconfig/librsvg-2.0.pc
+PLUTOVG_OUTPUTS := $(T)/lib/libplutovg.a $(T)/include/plutovg/plutovg.h \
+	$(T)/lib/pkgconfig/plutovg.pc $(T)/lib/cmake/plutovg/plutovgConfig.cmake
+LUNASVG_OUTPUTS := $(T)/lib/liblunasvg.a $(T)/include/lunasvg/lunasvg.h \
+	$(T)/lib/pkgconfig/lunasvg.pc $(T)/lib/cmake/lunasvg/lunasvgConfig.cmake
 ALSA_OUTPUTS := $(T)/lib/libasound.a $(T)/include/alsa/asoundlib.h \
 	$(T)/lib/pkgconfig/alsa.pc $(T)/share/alsa/alsa.conf
 MEDIA_OUTPUTS := $(EXECINFO_OUTPUTS) $(PIXMAN_OUTPUTS) $(LIBPNG_OUTPUTS) $(LIBXML2_OUTPUTS) \
-	$(FONTCONFIG_OUTPUTS) $(FRIBIDI_OUTPUTS) $(CAIRO_OUTPUTS) $(PANGO_OUTPUTS) $(RSVG_OUTPUTS) \
-	$(ALSA_OUTPUTS) $(T)/lib/libunwind.a
+	$(FONTCONFIG_OUTPUTS) $(FRIBIDI_OUTPUTS) $(CAIRO_OUTPUTS) $(PANGO_OUTPUTS) \
+	$(PLUTOVG_OUTPUTS) $(LUNASVG_OUTPUTS) $(ALSA_OUTPUTS)
 OUTPUTS += $(MEDIA_OUTPUTS)
 
 MEDIA_CROSS := $(B)/media-cross.ini
@@ -141,51 +128,30 @@ $(PANGO_OUTPUTS) &: $(B)/$(PANGO)/.extracted $(MEDIA_CROSS) $(CAIRO_OUTPUTS) $(F
 	$(call media-install,$(PANGO))
 	install -Dm644 "$(B)/$(PANGO)/COPYING" "$(T)/share/licenses/pango/COPYING"
 
-$(RUST_STAMP): $(addsuffix /.extracted,$(addprefix $(B)/,$(RUST_DIST))) $(SOURCE_CACHE)/$(CARGO_C).tar.gz
-	rm -rf "$(RUST_DIR)"
-	mkdir -p "$(RUST_DIR)/bin"
-	set -e; for dist in $(RUST_DIST); do \
-		"$(B)/$$dist/install.sh" --prefix="$(RUST_DIR)" --disable-ldconfig; \
-	done
-	tar -xf "$(SOURCE_CACHE)/$(CARGO_C).tar.gz" -C "$(RUST_DIR)/bin" cargo-cbuild
-	touch "$@"
+$(PLUTOVG_OUTPUTS) &: $(B)/$(PLUTOVG)/.extracted
+	$(CACHE_ENV) cmake -S "$(B)/$(PLUTOVG)" -B "$(B)/$(PLUTOVG)/build" $(CMAKE_FLAGS) \
+		-DCMAKE_INSTALL_LIBDIR=lib -DBUILD_SHARED_LIBS=OFF -DCMAKE_POSITION_INDEPENDENT_CODE=ON \
+		-DPLUTOVG_BUILD_EXAMPLES=OFF
+	$(CACHE_ENV) cmake --build "$(B)/$(PLUTOVG)/build" --parallel $(JOBS)
+	$(CACHE_ENV) cmake --install "$(B)/$(PLUTOVG)/build"
+	install -dm755 "$(T)/share/licenses/plutovg"
+	install -m644 "$(B)/$(PLUTOVG)/LICENSE" "$(B)/$(PLUTOVG)/source/FTL.TXT" \
+		"$(B)/$(PLUTOVG)"/source/plutovg-stb-*.h "$(T)/share/licenses/plutovg/"
 
-$(T)/lib/libunwind.a: $(RUST_STAMP)
-	install -Dm644 "$(RUST_DIR)/lib/rustlib/$(RUST_TARGET)/lib/self-contained/libunwind.a" "$@"
-	install -dm755 "$(T)/share/licenses/rust-std"
-	install -m644 "$(B)/rust-std-$(RUST_VERSION)-$(RUST_TARGET)"/COPYRIGHT \
-		"$(B)/rust-std-$(RUST_VERSION)-$(RUST_TARGET)"/LICENSE-* "$(T)/share/licenses/rust-std/"
-
-$(B)/$(RSVG)/.patched: $(B)/$(RSVG)/.extracted $(RSVG_PATCHES)
-	@set -e; for source_patch in $(RSVG_PATCHES); do \
-		patch --fuzz=0 -d "$(B)/$(RSVG)" -p1 < "$$source_patch"; \
+$(B)/$(LUNASVG)/.patched: $(B)/$(LUNASVG)/.extracted $(LUNASVG_PATCHES)
+	@set -e; for source_patch in $(LUNASVG_PATCHES); do \
+		patch --fuzz=0 -d "$(B)/$(LUNASVG)" -p1 < "$$source_patch"; \
 	done
 	touch "$@"
 
-.PHONY: verify-rsvg-source fetch-crates print-crate-sources
-verify-rsvg-source: $(SOURCE_CACHE)/$(RSVG).tar.xz
-	@sh "$(R)/scripts/download.sh" "" "$<" "$(CHECKSUMS)" "$(RSVG).tar.xz" "$(SOURCE_URLS)"
-
-fetch-crates: verify-rsvg-source
-	python3 "$(RSVG_CARGO_SOURCES)" "$(SOURCE_CACHE)/$(RSVG).tar.xz" "$(SOURCE_CACHE)/crates"
-
-print-crate-sources: verify-rsvg-source
-	@python3 "$(RSVG_CARGO_SOURCES)" "$(SOURCE_CACHE)/$(RSVG).tar.xz" "$(SOURCE_CACHE)/crates" --list
-
-RSVG_ENV = env PATH="$(RUST_DIR)/bin:$$PATH" CARGO_HOME="$(RSVG_CARGO_HOME)" CARGO_BUILD_JOBS="$(JOBS)" \
-	RUSTFLAGS="-C target-feature=+crt-static -C link-self-contained=no -C relocation-model=pic" \
-	CARGO_TARGET_$(RUST_CARGO_ENV)_LINKER="$(TOOLCHAIN)/bin/$(ARCH)-gcc" \
-	CC_$(RUST_TARGET_ENV)="$(TOOLCHAIN)/bin/$(ARCH)-gcc" AR_$(RUST_TARGET_ENV)="$(AR)"
-
-$(RSVG_OUTPUTS) &: $(B)/$(RSVG)/.patched $(RSVG_CARGO_SOURCES) $(MEDIA_CROSS) $(PANGO_OUTPUTS) $(LIBXML2_OUTPUTS) $(T)/lib/libunwind.a | fetch-crates
-	python3 "$(RSVG_CARGO_SOURCES)" "$(SOURCE_CACHE)/$(RSVG).tar.xz" "$(SOURCE_CACHE)/crates" --vendor "$(RSVG_CARGO_HOME)"
-	$(MEDIA_ENV) $(RSVG_ENV) CARGO_NET_OFFLINE=true $(call media-setup,$(RSVG)) \
-		-Dtriplet="$(RUST_TARGET)" -Davif=disabled -Dpixbuf=disabled -Dpixbuf-loader=disabled \
-		-Dintrospection=disabled -Ddocs=disabled -Dvala=disabled -Drsvg-convert=disabled -Dtests=false
-	$(CACHE_ENV) $(RSVG_ENV) CARGO_NET_OFFLINE=true meson compile -C "$(B)/$(RSVG)/build" -j $(JOBS)
-	$(CACHE_ENV) $(RSVG_ENV) CARGO_NET_OFFLINE=true meson install -C "$(B)/$(RSVG)/build" --no-rebuild
-	install -dm755 "$(T)/share/licenses/librsvg"
-	install -m644 "$(B)/$(RSVG)"/COPYING.LIB "$(B)/$(RSVG)"/Cargo.lock "$(T)/share/licenses/librsvg/"
+$(LUNASVG_OUTPUTS) &: $(B)/$(LUNASVG)/.patched $(PLUTOVG_OUTPUTS)
+	$(CACHE_ENV) cmake -S "$(B)/$(LUNASVG)" -B "$(B)/$(LUNASVG)/build" $(CMAKE_FLAGS) \
+		-DCMAKE_INSTALL_LIBDIR=lib -DBUILD_SHARED_LIBS=OFF -DCMAKE_POSITION_INDEPENDENT_CODE=ON \
+		-DLUNASVG_BUILD_EXAMPLES=OFF -DUSE_SYSTEM_PLUTOVG=ON \
+		-DLUNASVG_DISABLE_EXTERNAL_RESOURCES=ON
+	$(CACHE_ENV) cmake --build "$(B)/$(LUNASVG)/build" --parallel $(JOBS)
+	$(CACHE_ENV) cmake --install "$(B)/$(LUNASVG)/build"
+	install -Dm644 "$(B)/$(LUNASVG)/LICENSE" "$(T)/share/licenses/lunasvg/LICENSE"
 
 $(ALSA_OUTPUTS) &: $(B)/$(ALSA)/.extracted
 	cd "$(B)/$(ALSA)" && $(AUTOCONF_ENV) CFLAGS="$(CFLAGS) -fPIC" \

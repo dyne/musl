@@ -55,29 +55,24 @@ jobs:
             gcc-musl/sources/*.tar.*
             gcc-musl/sources/config.sub
             .cache/sources
-          key: source-archives-v2-${{ hashFiles('sources.sha256', 'sources.urls', '.github/workflows/main.yml', 'gcc-musl/Makefile', 'libs/GNUmakefile', 'libs/*.mk', 'scripts/cargo-sources.py') }}
+          key: source-archives-v3-${{ hashFiles('sources.sha256', 'sources.urls', '.github/workflows/main.yml', 'gcc-musl/Makefile', 'libs/GNUmakefile', 'libs/*.mk') }}
       - name: Fetch and verify compiler and library sources
         shell: bash
         run: |
           set -euo pipefail
           targets=(x86_64-linux-musl arm-linux-musleabihf riscv64-linux-musl aarch64-linux-musl)
-          export RUST_HOST=x86_64-unknown-linux-musl
           make -C gcc-musl fetch-sources
           for target in "${targets[@]}"; do
             make -C libs fetch ARCH="$target"
           done
-          make -C libs fetch-crates
           {
             printf 'filename\torigin_url\tsha256\n'
             {
-              {
-                make -s -C gcc-musl print-source-keys
-                for target in "${targets[@]}"; do
-                  make -s -C libs print-source-keys ARCH="$target"
-                done
-              } | python3 scripts/source-manifest.py
-              make -s -C libs print-crate-sources
-            } | LC_ALL=C sort
+              make -s -C gcc-musl print-source-keys
+              for target in "${targets[@]}"; do
+                make -s -C libs print-source-keys ARCH="$target"
+              done
+            } | python3 scripts/source-manifest.py
           } > SOURCE-ARCHIVES.tsv
       - uses: actions/upload-artifact@v6
         with:
@@ -157,7 +152,6 @@ jobs:
           mkdir -p test-results
           /alpine/enter-chroot make -C gcc-musl fetch-sources 2>&1 | tee test-results/fetch.log
           /alpine/enter-chroot make -C libs fetch 2>&1 | tee -a test-results/fetch.log
-          /alpine/enter-chroot make -C libs fetch-crates 2>&1 | tee -a test-results/fetch.log
       - name: Build compiler and libraries, prepare package
         shell: bash
         run: |

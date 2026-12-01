@@ -28,12 +28,12 @@ static int decode_svg(const AVCodec *decoder)
     if (avcodec_send_packet(context, packet) < 0 ||
         avcodec_receive_frame(context, frame) < 0 ||
         frame->width != 32 || frame->height != 32 ||
-        frame->format != AV_PIX_FMT_RGB32 || frame->linesize[0] < 128)
+        frame->format != AV_PIX_FMT_RGBA || frame->linesize[0] < 128)
         goto cleanup;
 
-    uint32_t pixel;
-    memcpy(&pixel, frame->data[0] + 10 * frame->linesize[0] + 4 * 10, sizeof pixel);
-    passed = pixel == UINT32_C(0xff0080ff);
+    const uint8_t expected[] = {0, 128, 255, 255};
+    passed = memcmp(frame->data[0] + 10 * frame->linesize[0] + 4 * 10,
+                    expected, sizeof expected) == 0;
 
 cleanup:
     av_frame_free(&frame);
@@ -44,7 +44,7 @@ cleanup:
 
 int main(void)
 {
-    const AVCodec *svg = avcodec_find_decoder_by_name("librsvg");
+    const AVCodec *svg = avcodec_find_decoder_by_name("lunasvg");
     if (!avdevice_version() || !avutil_version() ||
         !swresample_version() || !swscale_version() ||
         !av_find_input_format("dash") || !avio_find_protocol_name("https://example.invalid") ||

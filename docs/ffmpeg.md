@@ -13,7 +13,7 @@ use the development files from the build machine.
 | --- | --- |
 | Common video, audio, and image formats | Native FFmpeg decoders, including H.264, HEVC, ProRes, MPEG, AAC, FLAC, Opus, JPEG, and WebP |
 | AV1, VP8/VP9, JPEG XL | dav1d, libvpx, libjxl, and libjxl_threads |
-| SVG | librsvg, Cairo with PNG and GObject, Pixman, libpng, PangoCairo, PangoFT2, Fontconfig, FriBidi, GLib, FreeType, HarfBuzz, and libxml2 |
+| SVG | LunaSVG 3.5.0 and PlutoVG 1.3.3, with static rendering to RGBA |
 | Subtitles and text | libass, FreeType, HarfBuzz, Fontconfig, and FriBidi |
 | Scaling and colour conversion | libswscale and zimg (`zscale`) |
 | Local files and network inputs | FFmpeg demuxers, GnuTLS for HTTPS, and libxml2 for MPEG-DASH and IMF |
@@ -24,9 +24,12 @@ accelerators, FFplay, frei0r, and device inputs and outputs. It enables five
 native encoders for exporting decoded data and running decode tests:
 `rawvideo`, `wrapped_avframe`, `pcm_s16le`, `pcm_f32le`, and `png`.
 For WebM with alpha, select `-c:v libvpx` or `-c:v libvpx-vp9` before the input
-so FFmpeg decodes its alpha stream. librsvg builds without GDK-Pixbuf or
-its optional dav1d-backed AVIF support. FFmpeg uses dav1d directly for AV1 video.
+so FFmpeg decodes its alpha stream. FFmpeg uses dav1d directly for AV1 video.
 The JPEG XL libraries also link statically to Highway, Brotli, and Little CMS.
+
+LunaSVG renders static SVG graphics and text. It supports embedded images
+and omits filters, scripting, and animation. The SDK disables SVG image
+references to local files.
 
 ## Write a frame to a buffer
 
@@ -36,7 +39,7 @@ standard output. A complete frame occupies 4,096 bytes.
 ```sh
 svg_size=$(wc -c < artwork.svg)
 "$SDK/bin/ffmpeg" -v error -f svg_pipe -frame_size "$svg_size" \
-  -c:v librsvg -width 32 -height 32 \
+  -c:v lunasvg -width 32 -height 32 \
   -i pipe:0 -frames:v 1 -pix_fmt rgba -f rawvideo pipe:1 < artwork.svg
 ```
 
@@ -71,15 +74,20 @@ For in-process decoding, send a refcounted `AVPacket` to
 `frame->linesize`. Use libswscale when you need a particular pixel format
 or want to copy into a tightly packed destination buffer.
 
-Fonts and Fontconfig configuration are runtime resources for SVG text and
-subtitle rendering. Applications verifying HTTPS certificates also need a
+LunaSVG can discover system fonts for SVG text. Subtitle rendering uses
+Fontconfig. Applications verifying HTTPS certificates also need a
 CA trust bundle. Set `FONTCONFIG_FILE="$SDK/etc/fonts/fonts.conf"` to use the
 SDK's Fontconfig configuration.
 
 ## Related SDK libraries
 
-Use `pkg-config --static --cflags --libs librsvg-2.0` to link
-librsvg directly. For ALSA applications, link with
+Link LunaSVG directly from C++ with `pkg-config --static --cflags --libs lunasvg`.
+CMake consumers can use `find_package(lunasvg CONFIG REQUIRED)` and
+`lunasvg::lunasvg`. Both exports resolve PlutoVG. Applications that used
+`librsvg-2.0` can migrate to LunaSVG's C++ API, and scripts that passed
+`-c:v librsvg` can select `-c:v lunasvg`.
+
+For ALSA applications, link with
 `pkg-config --static --cflags --libs alsa`. Set
 `ALSA_CONFIG_DIR="$SDK/share/alsa"` to use the SDK's configuration.
 Static ALSA supports built-in PCM plugins.

@@ -87,8 +87,8 @@ option(FORCE_STATIC "Force linker flags to build static executables (may fix or 
 
 aria2 downloads the pinned source archives using the origin and verified
 mirror URLs. Each SDK release ships `SOURCE-ARCHIVES.tsv` with the filename,
-canonical source URL, and SHA-256 of each input, including librsvg's locked
-Cargo crates. [Source URLs](https://github.com/dyne/musl/blob/master/sources.urls)
+canonical source URL, and SHA-256 of each input.
+[Source URLs](https://github.com/dyne/musl/blob/master/sources.urls)
 
 The source configuration includes `binutils-2.47.tar.xz`, `gcc-16.2.0.tar.xz`, `gmp-6.3.0.tar.xz`, `linux-7.3.1.tar.xz` (userspace headers), `mpc-1.4.1.tar.xz`, `mpfr-4.2.2.tar.xz`, and `musl-1.2.6.tar.gz`.
 

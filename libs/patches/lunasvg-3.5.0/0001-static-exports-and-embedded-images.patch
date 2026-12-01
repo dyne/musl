@@ -1,0 +1,36 @@
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -11,5 +11,5 @@
+     find_package(plutovg 1.3.0 QUIET)
+     if(NOT plutovg_FOUND)
+-        message(WARNING "Could not find: plutovg>=1.3.0. Falling back to plutovg submodule.")
++        message(FATAL_ERROR "The selected system PlutoVG package is required")
+     endif()
+ endif()
+@@ -76,4 +76,9 @@
+ if(LUNASVG_DISABLE_LOAD_SYSTEM_FONTS)
+     target_compile_definitions(lunasvg PRIVATE LUNASVG_DISABLE_LOAD_SYSTEM_FONTS)
++endif()
++
++option(LUNASVG_DISABLE_EXTERNAL_RESOURCES "Disable loading images by file path" OFF)
++if(LUNASVG_DISABLE_EXTERNAL_RESOURCES)
++    target_compile_definitions(lunasvg PRIVATE LUNASVG_DISABLE_EXTERNAL_RESOURCES)
+ endif()
+
+@@ -143,4 +148,5 @@
+ Cflags: -I${includedir}/lunasvg@lunasvg_pc_cflags@
+ Libs: -L${libdir} -llunasvg
++Libs.private: -lstdc++
+ ]] lunasvg_pc @ONLY)
+
+--- a/source/svgelement.cpp
++++ b/source/svgelement.cpp
+@@ -909,5 +909,9 @@
+     }
+
++#ifdef LUNASVG_DISABLE_EXTERNAL_RESOURCES
++    return Bitmap();
++#else
+     return plutovg_surface_load_from_image_file(href.data());
++#endif
+ }

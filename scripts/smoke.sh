@@ -67,7 +67,7 @@ for binary in "$build/toolchain" "$build/static-pie" "$build/static-and-pie" \
     "$build/curl/curl-pkgconfig" "$build/curl/curl-config" \
     "$build/imgui/imgui" "$build/imgui/imgui-pkgconfig" \
     "$build/readline/readline" "$build/readline/history" "$build/glib/glib-smoke" \
-    "$build/media/svg" "$build/media/execinfo" "$build/media/alsa" "$build/media/ffmpeg-api" \
+    "$build/media/svg" "$build/media/svg-pkgconfig" "$build/media/execinfo" "$build/media/alsa" "$build/media/ffmpeg-api" \
     "$target/bin/ffmpeg" "$target/bin/ffprobe" "$target/bin/ccache"; do
     headers=$("$readelf" -h -l -d "$binary")
     if ! grep -q "$machine" <<< "$headers"; then
@@ -83,7 +83,7 @@ for binary in "$build/static-pie" "$build/static-and-pie" "$build/uuid/uuid-smok
     "$build/dependencies/dependencies" "$build/dependencies/pkgconfig" "$build/sdl/sdl" "$build/sdl/sdl-pkgconfig" "$build/sdl/sdl-fbdev" \
     "$build/imgui/imgui" "$build/imgui/imgui-pkgconfig" \
     "$build/readline/readline" "$build/readline/history" "$build/glib/glib-smoke" \
-    "$build/media/svg" "$build/media/execinfo" "$build/media/alsa"; do
+    "$build/media/svg" "$build/media/svg-pkgconfig" "$build/media/execinfo" "$build/media/alsa"; do
     headers=$("$readelf" -h "$binary")
     if ! grep -Eq 'Type:[[:space:]]+DYN' <<< "$headers"; then
         echo "Expected static PIE (ELF DYN): $binary" >&2

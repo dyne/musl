@@ -30,7 +30,7 @@ def check(arch, archive, profile="static-x11"):
                     ["ssl", "crypto", "z", "curl", "ssh2", "ncursesw", "kyotocabinet", "sqlite3", "gmp", "nettle", "hogweed", "gnutls", "sodium", "zmq",
                      "SDL3", "SDL3_image", "SDL3_ttf", "freetype", "harfbuzz", "imgui",
                      "ffi", "pcre2-8", "glib-2.0", "gobject-2.0", "gmodule-2.0", "gthread-2.0", "gio-2.0",
-                     "execinfo", "rsvg-2", "unwind", "cairo", "cairo-gobject", "pixman-1", "png16",
+                     "execinfo", "lunasvg", "plutovg", "cairo", "cairo-gobject", "pixman-1", "png16",
                      "pango-1.0", "pangocairo-1.0", "pangoft2-1.0", "fontconfig", "fribidi", "xml2", "asound"])
     required.update(target + "/include/" + header for header in
                     ["openssl/ssl.h", "zlib.h", "curl/curl.h", "libssh2.h", "ncursesw/curses.h", "kccachedb.h",
@@ -40,8 +40,7 @@ def check(arch, archive, profile="static-x11"):
                      "imgui/imgui.h", "imgui/backends/imgui_impl_sdl3.h", "imgui/backends/imgui_impl_sdlrenderer3.h",
                      "ffi.h", "ffitarget.h", "pcre2.h", "glib-2.0/glib.h", "glib-2.0/glib-object.h",
                      "glib-2.0/gmodule.h", "glib-2.0/gio/gio.h", "gio-unix-2.0/gio/gunixinputstream.h",
-                     "execinfo.h", "librsvg-2.0/librsvg/rsvg.h", "librsvg-2.0/librsvg/rsvg-cairo.h",
-                     "librsvg-2.0/librsvg/rsvg-features.h", "librsvg-2.0/librsvg/rsvg-version.h",
+                     "execinfo.h", "lunasvg/lunasvg.h", "plutovg/plutovg.h",
                      "cairo/cairo.h", "cairo/cairo-gobject.h", "pixman-1/pixman.h", "png.h",
                      "pango-1.0/pango/pango.h", "pango-1.0/pango/pangocairo.h", "pango-1.0/pango/pangoft2.h",
                      "fontconfig/fontconfig.h", "fribidi/fribidi.h", "libxml2/libxml/parser.h",
@@ -56,9 +55,10 @@ def check(arch, archive, profile="static-x11"):
                      "pkgconfig/libffi.pc", "pkgconfig/libpcre2-8.pc", "pkgconfig/glib-2.0.pc",
                      "pkgconfig/gobject-2.0.pc", "pkgconfig/gmodule-2.0.pc", "pkgconfig/gmodule-no-export-2.0.pc",
                      "pkgconfig/gthread-2.0.pc", "pkgconfig/gio-2.0.pc", "pkgconfig/gio-unix-2.0.pc",
-                     "glib-2.0/include/glibconfig.h"])
+                     "glib-2.0/include/glibconfig.h",
+                     "cmake/lunasvg/lunasvgConfig.cmake", "cmake/plutovg/plutovgConfig.cmake"])
     required.update(target + "/lib/pkgconfig/" + package + ".pc" for package in
-                    ["execinfo", "librsvg-2.0", "cairo", "cairo-gobject", "cairo-png", "pixman-1",
+                    ["execinfo", "lunasvg", "plutovg", "cairo", "cairo-gobject", "cairo-png", "pixman-1",
                      "libpng", "pango", "pangocairo", "pangoft2", "fontconfig", "fribidi", "libxml-2.0", "alsa"])
     required.update({target + "/etc/fonts/fonts.conf", target + "/share/alsa/alsa.conf"})
     required.update(target + "/" + path for path in
@@ -71,8 +71,8 @@ def check(arch, archive, profile="static-x11"):
                      "SDL3_image/nanosvgrast.h", "SDL3_ttf/LICENSE.txt", "freetype/LICENSE.TXT",
                      "freetype/FTL.TXT", "freetype/GPLv2.TXT", "harfbuzz/COPYING", "imgui/LICENSE.txt",
                      "imgui/imstb_truetype.h", "imgui/imgui_draw.cpp", "libffi/LICENSE", "pcre2/LICENCE.md",
-                     "glib/COPYING", "glib/gvdb/COPYING", "librsvg/COPYING.LIB", "librsvg/Cargo.lock",
-                     "rust-std/COPYRIGHT", "rust-std/LICENSE-APACHE", "rust-std/LICENSE-MIT",
+                     "glib/COPYING", "glib/gvdb/COPYING", "lunasvg/LICENSE", "plutovg/LICENSE", "plutovg/FTL.TXT",
+                     "plutovg/plutovg-stb-image.h", "plutovg/plutovg-stb-image-write.h", "plutovg/plutovg-stb-truetype.h",
                      "cairo/COPYING", "pixman/COPYING", "libpng/LICENSE", "pango/COPYING",
                      "fontconfig/COPYING", "fribidi/COPYING", "libxml2/Copyright", "alsa-lib/COPYING"])
     for name in ["avcodec", "avdevice", "avfilter", "avformat", "avutil", "swresample", "swscale"]:
@@ -112,6 +112,8 @@ def check(arch, archive, profile="static-x11"):
             if str(path).startswith((target + "/", compiler + "/" + arch + "/")):
                 if any(fnmatch.fnmatch(path.name, pattern) for pattern in ["*.so", "*.so.*", "*.la"]):
                     raise ValueError("unexpected target shared library: " + member.name)
+            if str(path) in {target + "/lib/librsvg-2.a", target + "/lib/libunwind.a"}:
+                raise ValueError("obsolete SDK library: " + member.name)
         missing = required - {str(PurePosixPath(m.name)) for m in members if m.isfile() or m.issym() or m.islnk()}
         if missing:
             raise ValueError("missing package files: " + ", ".join(sorted(missing)))
