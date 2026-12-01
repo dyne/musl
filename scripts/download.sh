@@ -79,8 +79,20 @@ case "$url" in
         git -C "$git_temporary" cat-file blob "$revision:$source_path" > "$temporary"
         ;;
     *)
-        curl --fail --location --silent --show-error --retry 3 --connect-timeout 20 \
-            --max-time 600 --output "$temporary" "$url"
+        fetch_http() {
+            curl --fail --location --silent --show-error --retry 3 --connect-timeout 20 \
+                --max-time 600 --output "$temporary" --write-out '%{http_code}' "$@" -- "$url"
+        }
+        http_status=$(fetch_http) || {
+            status=$?
+            if [ "$http_status" != 618 ]; then
+                echo "Source download failed: $key" >&2
+                exit "$status"
+            fi
+            # A GitHub release redirect can point at an expired signed asset URL.
+            echo "Retrying source download after HTTP 618: $key" >&2
+            fetch_http --retry 0 --header 'Cache-Control: no-cache' >/dev/null
+        }
         ;;
 esac
 verify "$temporary" || { echo "Downloaded source failed SHA-256 verification: $key" >&2; exit 1; }

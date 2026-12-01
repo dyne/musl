@@ -47,6 +47,15 @@ class Downloads(Workspace):
         class Handler(http.server.BaseHTTPRequestHandler):
             def do_GET(self):
                 requests.append(self.path)
+                if self.path == "/release":
+                    self.send_response(302)
+                    asset = "/fresh-asset" if self.headers.get("Cache-Control") == "no-cache" else "/stale-asset"
+                    self.send_header("Location", asset)
+                    self.end_headers()
+                    return
+                if self.path.startswith("/stale"):
+                    self.send_error(618)
+                    return
                 self.send_response(404 if self.path.startswith("/missing") else 200)
                 self.end_headers()
                 self.wfile.write(b"wrong bytes" if self.path == "/wrong" else payload)
@@ -83,7 +92,21 @@ class Downloads(Workspace):
         self.assertEqual(self.dest.read_bytes(), b"corrupted")
 
     def test_http_error_does_not_publish_a_file(self):
-        self.assertNotEqual(self.download("/missing").returncode, 0)
+        result = self.download("/missing")
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("Source download failed: source.tar.gz", result.stdout)
+        self.assertEqual(self.requests, ["/missing"])
+        self.assertFalse(self.dest.exists())
+        self.assertEqual(list(self.dest.parent.glob("*.tmp.*")), [])
+
+    def test_http_618_refetches_the_release_redirect(self):
+        self.ok(self.download("/release"))
+        self.assertEqual(self.requests, ["/release", "/stale-asset", "/release", "/fresh-asset"])
+        self.assertEqual(self.dest.read_bytes(), self.payload)
+
+    def test_repeated_http_618_fails_after_one_retry(self):
+        self.assertNotEqual(self.download("/stale-asset").returncode, 0)
+        self.assertEqual(self.requests, ["/stale-asset", "/stale-asset"])
         self.assertFalse(self.dest.exists())
         self.assertEqual(list(self.dest.parent.glob("*.tmp.*")), [])
 
