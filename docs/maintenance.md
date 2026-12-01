@@ -28,29 +28,31 @@ retained as artifacts for 90 days, including failed builds.
 
 ## Source archive caching
 
-The shared source job fetches the compiler and library archives for all four
-targets and verifies them against `sources.sha256`. Its GitHub Actions cache
-key covers the pinned source manifests and the fetch recipes. The build jobs
-restore the same cache and verify their selected archives again inside Alpine.
-If a cache entry is unavailable, the build's fetch step uses the pinned
-upstream URLs for missing archives.
+The shared source job resolves the compiler and library inventory for all four
+targets before restoring its cache. The key hashes the pinned URLs and checksums
+plus that resolved inventory. Recipe changes that leave the inventory and pins
+intact reuse the same key. Changing the selected archives or pins creates a new
+key. The source job verifies cached files against `sources.sha256`, and the
+build jobs verify their selected archives again inside Alpine. If a cache entry
+is unavailable, the build's fetch step uses the pinned URLs for missing archives.
 
 ## Compiler caching
 
-CI keeps a separate compressed 2 GiB cache for each target, Alpine branch,
-and build flavor. It can restore snapshots from the former X11 jobs when the
-standard cache is unavailable. Cache keys exclude commit and PR identifiers, allowing
-PRs to restore snapshots warmed on `master`. GitHub's cache access rules still
-apply: a PR's saved cache is available to that PR's reruns, not to other PRs or
-`master`. Master release builds restore master caches. Parallel snapshots are
-saved separately in GitHub Actions cache storage.
+CI keeps a separate compressed cache, capped at 2 GiB, for each target, Alpine
+branch and build flavor. A PR can save one immutable snapshot per target after
+the compiler and bootstrap cache probe pass. Later runs of that PR restore the
+same snapshot without uploading another copy. This seed stays fixed through
+later commits on the PR. Compiler identity and flags still determine which
+objects can be reused. A PR without an exact snapshot can restore warm
+`master` entries. Master release builds keep saving rolling snapshots, and
+the former X11 snapshots remain available as a fallback.
 
 `CCACHE_DIR=$GITHUB_WORKSPACE/.cache/ccache` names the same bind-mounted directory
 on Ubuntu and inside Alpine. The chroot entry script explicitly preserves
 `CCACHE_*`, including `CCACHE_COMPILERCHECK=content`, compression and size limits.
-CI checks this configuration inside Alpine and restores runner ownership before
-the cache action saves the root-written files. Cache statistics and probes are
-retained with the build logs.
+CI checks this configuration and resets the counters inside Alpine before the
+build. It restores runner ownership before saving the root-written files.
+Cache statistics and probes are retained with the build logs.
 
 Host compiler/binutils builds use ccache through `COMMON_CONFIG`. musl uses the
 in-tree xgcc through ccache; libgcc/libstdc++ use GCC's `STAGE_CC_WRAPPER` hook,
