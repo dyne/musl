@@ -140,9 +140,12 @@ ifeq ($(SDL_PROFILE),static-x11)
 include x11.mk
 endif
 
-.PHONY: all fetch build clean FORCE
+.PHONY: all fetch print-source-keys build clean FORCE
 # Verify every cached input before any extraction or compilation starts.
 all: build
+print-source-keys:
+	@printf '%s\n' $(ARCHIVES)
+
 fetch: $(addprefix $(SOURCE_CACHE)/,$(ARCHIVES))
 	@set -e; for archive in $(ARCHIVES); do \
 		sh "$(R)/scripts/download.sh" "" "$(SOURCE_CACHE)/$$archive" "$(CHECKSUMS)" "$$archive" "$(SOURCE_URLS)"; \

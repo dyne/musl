@@ -11,7 +11,8 @@ ALSA ?= alsa-lib-1.2.16.1
 RUST_VERSION ?= 1.96.1
 RUST_HOST ?= $(if $(shell getconf GNU_LIBC_VERSION 2>/dev/null),x86_64-unknown-linux-gnu,x86_64-unknown-linux-musl)
 CARGO_C ?= cargo-c-0.10.28-x86_64-unknown-linux-musl
-CARGO_HOME ?= $(R)/.cache/cargo
+RSVG_CARGO_HOME := $(B)/cargo
+RSVG_CARGO_SOURCES := $(R)/scripts/cargo-sources.py
 RUST_TARGET_x86_64-linux-musl := x86_64-unknown-linux-musl
 RUST_TARGET_aarch64-linux-musl := aarch64-unknown-linux-musl
 RUST_TARGET_arm-linux-musleabihf := arm-unknown-linux-musleabihf
@@ -161,13 +162,23 @@ $(B)/$(RSVG)/.patched: $(B)/$(RSVG)/.extracted $(RSVG_PATCHES)
 	done
 	touch "$@"
 
-RSVG_ENV = env PATH="$(RUST_DIR)/bin:$$PATH" CARGO_HOME="$(CARGO_HOME)" CARGO_BUILD_JOBS="$(JOBS)" \
+.PHONY: verify-rsvg-source fetch-crates print-crate-sources
+verify-rsvg-source: $(SOURCE_CACHE)/$(RSVG).tar.xz
+	@sh "$(R)/scripts/download.sh" "" "$<" "$(CHECKSUMS)" "$(RSVG).tar.xz" "$(SOURCE_URLS)"
+
+fetch-crates: verify-rsvg-source
+	python3 "$(RSVG_CARGO_SOURCES)" "$(SOURCE_CACHE)/$(RSVG).tar.xz" "$(SOURCE_CACHE)/crates"
+
+print-crate-sources: verify-rsvg-source
+	@python3 "$(RSVG_CARGO_SOURCES)" "$(SOURCE_CACHE)/$(RSVG).tar.xz" "$(SOURCE_CACHE)/crates" --list
+
+RSVG_ENV = env PATH="$(RUST_DIR)/bin:$$PATH" CARGO_HOME="$(RSVG_CARGO_HOME)" CARGO_BUILD_JOBS="$(JOBS)" \
 	RUSTFLAGS="-C target-feature=+crt-static -C link-self-contained=no -C relocation-model=pic" \
 	CARGO_TARGET_$(RUST_CARGO_ENV)_LINKER="$(TOOLCHAIN)/bin/$(ARCH)-gcc" \
 	CC_$(RUST_TARGET_ENV)="$(TOOLCHAIN)/bin/$(ARCH)-gcc" AR_$(RUST_TARGET_ENV)="$(AR)"
 
-$(RSVG_OUTPUTS) &: $(B)/$(RSVG)/.patched $(MEDIA_CROSS) $(PANGO_OUTPUTS) $(LIBXML2_OUTPUTS) $(T)/lib/libunwind.a
-	$(RSVG_ENV) cargo fetch --locked --manifest-path "$(B)/$(RSVG)/Cargo.toml" --target "$(RUST_TARGET)"
+$(RSVG_OUTPUTS) &: $(B)/$(RSVG)/.patched $(RSVG_CARGO_SOURCES) $(MEDIA_CROSS) $(PANGO_OUTPUTS) $(LIBXML2_OUTPUTS) $(T)/lib/libunwind.a | fetch-crates
+	python3 "$(RSVG_CARGO_SOURCES)" "$(SOURCE_CACHE)/$(RSVG).tar.xz" "$(SOURCE_CACHE)/crates" --vendor "$(RSVG_CARGO_HOME)"
 	$(MEDIA_ENV) $(RSVG_ENV) CARGO_NET_OFFLINE=true $(call media-setup,$(RSVG)) \
 		-Dtriplet="$(RUST_TARGET)" -Davif=disabled -Dpixbuf=disabled -Dpixbuf-loader=disabled \
 		-Dintrospection=disabled -Ddocs=disabled -Dvala=disabled -Drsvg-convert=disabled -Dtests=false

@@ -29,7 +29,7 @@ jobs:
       - name: Install validation tools
         run: |
           sudo apt-get update
-          sudo apt-get install -y shellcheck python3-yaml ccache pkgconf
+          sudo apt-get install -y aria2 shellcheck python3-yaml ccache pkgconf
       - name: Regression checks
         run: |
           make test
@@ -43,6 +43,10 @@ jobs:
       cache_key: ${{ steps.archives.outputs.cache-primary-key }}
     steps:
       - uses: actions/checkout@v6
+      - name: Install source downloader
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y aria2
       - name: Restore source archives
         id: archives
         uses: actions/cache/restore@v4
@@ -51,15 +55,35 @@ jobs:
             gcc-musl/sources/*.tar.*
             gcc-musl/sources/config.sub
             .cache/sources
-          key: source-archives-v1-${{ hashFiles('sources.sha256', 'sources.urls', '.github/workflows/main.yml', 'gcc-musl/Makefile', 'libs/GNUmakefile', 'libs/*.mk') }}
+          key: source-archives-v2-${{ hashFiles('sources.sha256', 'sources.urls', '.github/workflows/main.yml', 'gcc-musl/Makefile', 'libs/GNUmakefile', 'libs/*.mk', 'scripts/cargo-sources.py') }}
       - name: Fetch and verify compiler and library sources
         shell: bash
         run: |
           set -euo pipefail
+          targets=(x86_64-linux-musl arm-linux-musleabihf riscv64-linux-musl aarch64-linux-musl)
+          export RUST_HOST=x86_64-unknown-linux-musl
           make -C gcc-musl fetch-sources
-          for target in x86_64-linux-musl arm-linux-musleabihf riscv64-linux-musl aarch64-linux-musl; do
-            make -C libs fetch ARCH="$target" RUST_HOST=x86_64-unknown-linux-musl
+          for target in "${targets[@]}"; do
+            make -C libs fetch ARCH="$target"
           done
+          make -C libs fetch-crates
+          {
+            printf 'filename\torigin_url\tsha256\n'
+            {
+              {
+                make -s -C gcc-musl print-source-keys
+                for target in "${targets[@]}"; do
+                  make -s -C libs print-source-keys ARCH="$target"
+                done
+              } | python3 scripts/source-manifest.py
+              make -s -C libs print-crate-sources
+            } | LC_ALL=C sort
+          } > SOURCE-ARCHIVES.tsv
+      - uses: actions/upload-artifact@v6
+        with:
+          name: source-archive-manifest
+          path: SOURCE-ARCHIVES.tsv
+          if-no-files-found: error
       - name: Save verified source archives
         if: steps.archives.outputs.cache-hit != 'true'
         uses: actions/cache/save@v4
@@ -133,6 +157,7 @@ jobs:
           mkdir -p test-results
           /alpine/enter-chroot make -C gcc-musl fetch-sources 2>&1 | tee test-results/fetch.log
           /alpine/enter-chroot make -C libs fetch 2>&1 | tee -a test-results/fetch.log
+          /alpine/enter-chroot make -C libs fetch-crates 2>&1 | tee -a test-results/fetch.log
       - name: Build compiler and libraries, prepare package
         shell: bash
         run: |
@@ -232,8 +257,14 @@ jobs:
           pattern: release-*
           merge-multiple: true
           path: release
+      - uses: actions/download-artifact@v7
+        with:
+          name: source-archive-manifest
+          path: release
       - name: Verify complete artifact set and create checksums before tagging
-        run: bash scripts/release-checksums.sh release
+        run: |
+          test -s release/SOURCE-ARCHIVES.tsv
+          bash scripts/release-checksums.sh release
       - name: Validate explicitly requested retry
         if: github.event_name == 'workflow_dispatch'
         id: retry
@@ -276,7 +307,7 @@ jobs:
             fi
             gh release create "$RELEASE_TAG" --verify-tag --draft --title "$RELEASE_TAG" "${notes[@]}"
           fi
-          gh release upload "$RELEASE_TAG" release/*.tar.xz release/SHA256SUMS.txt --clobber
+          gh release upload "$RELEASE_TAG" release/*.tar.xz release/SHA256SUMS.txt release/SOURCE-ARCHIVES.tsv --clobber
       - name: Upload archives and checksums to file mirror
         if: steps.semantic-release.outputs.new_release_published == 'true' || steps.retry.outputs.published == 'true'
         uses: appleboy/scp-action@v1
@@ -285,7 +316,7 @@ jobs:
           username: ${{ secrets.FILES_SSH_USER }}
           key: ${{ secrets.FILES_SSH_KEY }}
           port: ${{ secrets.FILES_SSH_PORT }}
-          source: release/*.tar.xz,release/SHA256SUMS.txt
+          source: release/*.tar.xz,release/SHA256SUMS.txt,release/SOURCE-ARCHIVES.tsv
           target: /srv/ftp/musl
           strip_components: 1
           overwrite: true

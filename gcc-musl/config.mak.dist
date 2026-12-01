@@ -41,10 +41,8 @@
 # ISL_VER =
 # LINUX_VER =
 
-# By default source archives are downloaded with wget. curl is also an option.
-
-# DL_CMD = wget -c -O
-# DL_CMD = curl -C - -L -o
+# The wrapper fetches compiler archives with scripts/download.sh. Add pins
+# and verified mirror URLs to the repository's sources.sha256 and sources.urls.
 
 # Check sha-1 hashes of downloaded source archives. On gnu systems this is
 # usually done with sha1sum.

@@ -1,77 +1,77 @@
-config.sub.3d5db9ebe860 https://raw.githubusercontent.com/coreutils/gnulib/52b0cbbc7bc3be8137ea0a71be48f62d68aa98ff/build-aux/config.sub
-binutils-2.47.tar.xz https://sourceware.org/pub/binutils/releases/binutils-2.47.tar.xz
-gcc-16.2.0.tar.xz https://gcc.gnu.org/pub/gcc/releases/gcc-16.2.0/gcc-16.2.0.tar.xz
-gmp-6.3.0.tar.xz https://ftp.gnu.org/gnu/gmp/gmp-6.3.0.tar.xz
-linux-7.3.1.tar.xz https://cdn.kernel.org/pub/linux/kernel/v7.x/linux-7.3.1.tar.xz
-mpc-1.4.1.tar.xz https://ftp.gnu.org/gnu/mpc/mpc-1.4.1.tar.xz
-mpfr-4.2.2.tar.xz https://ftp.gnu.org/gnu/mpfr/mpfr-4.2.2.tar.xz
-musl-1.2.6.tar.gz https://musl.libc.org/releases/musl-1.2.6.tar.gz
-libressl-4.4.0.tar.gz https://ftp.openbsd.org/pub/OpenBSD/LibreSSL/libressl-4.4.0.tar.gz
-zlib-ng-2.3.3.tar.gz https://github.com/zlib-ng/zlib-ng/archive/refs/tags/2.3.3.tar.gz
-curl-8.23.0.tar.xz https://curl.se/download/curl-8.23.0.tar.xz
-libssh2-1.11.1.tar.xz https://libssh2.org/download/libssh2-1.11.1.tar.xz
-ccache-4.14.2.tar.xz https://github.com/ccache/ccache/releases/download/v4.14.2/ccache-4.14.2.tar.xz
-ncurses-6.6.tar.gz https://ftp.gnu.org/gnu/ncurses/ncurses-6.6.tar.gz
-readline-8.3.tar.gz https://ftpmirror.gnu.org/readline/readline-8.3.tar.gz
-kyotocabinet-1.2.80.tar.gz https://dbmx.net/kyotocabinet/pkg/kyotocabinet-1.2.80.tar.gz
+config.sub.3d5db9ebe860 https://raw.githubusercontent.com/coreutils/gnulib/52b0cbbc7bc3be8137ea0a71be48f62d68aa98ff/build-aux/config.sub https://cdn.jsdelivr.net/gh/coreutils/gnulib@52b0cbbc7bc3be8137ea0a71be48f62d68aa98ff/build-aux/config.sub https://github.com/coreutils/gnulib/raw/52b0cbbc7bc3be8137ea0a71be48f62d68aa98ff/build-aux/config.sub https://raw.githack.com/coreutils/gnulib/52b0cbbc7bc3be8137ea0a71be48f62d68aa98ff/build-aux/config.sub
+binutils-2.47.tar.xz https://sourceware.org/pub/binutils/releases/binutils-2.47.tar.xz https://distfiles.gentoo.org/distfiles/5e/binutils-2.47.tar.xz https://ftp.fau.de/gnu/binutils/binutils-2.47.tar.xz https://ftp.gnu.org/gnu/binutils/binutils-2.47.tar.xz https://ftpmirror.gnu.org/binutils/binutils-2.47.tar.xz
+gcc-16.2.0.tar.xz https://gcc.gnu.org/pub/gcc/releases/gcc-16.2.0/gcc-16.2.0.tar.xz https://distfiles.alpinelinux.org/distfiles/edge/gcc-16.2.0.tar.xz https://distfiles.gentoo.org/distfiles/e3/gcc-16.2.0.tar.xz https://ftp.fau.de/gnu/gcc/gcc-16.2.0/gcc-16.2.0.tar.xz https://ftp.gnu.org/gnu/gcc/gcc-16.2.0/gcc-16.2.0.tar.xz https://ftpmirror.gnu.org/gcc/gcc-16.2.0/gcc-16.2.0.tar.xz
+gmp-6.3.0.tar.xz https://ftp.gnu.org/gnu/gmp/gmp-6.3.0.tar.xz https://distfiles.alpinelinux.org/distfiles/v3.24/gmp-6.3.0.tar.xz https://distfiles.gentoo.org/distfiles/1e/gmp-6.3.0.tar.xz https://ftp.fau.de/gnu/gmp/gmp-6.3.0.tar.xz https://ftpmirror.gnu.org/gmp/gmp-6.3.0.tar.xz
+linux-7.3.1.tar.xz https://cdn.kernel.org/pub/linux/kernel/v7.x/linux-7.3.1.tar.xz https://mirrors.edge.kernel.org/pub/linux/kernel/v7.x/linux-7.3.1.tar.xz https://www.kernel.org/pub/linux/kernel/v7.x/linux-7.3.1.tar.xz
+mpc-1.4.1.tar.xz https://ftp.gnu.org/gnu/mpc/mpc-1.4.1.tar.xz https://distfiles.gentoo.org/distfiles/ec/mpc-1.4.1.tar.xz https://ftp.fau.de/gnu/mpc/mpc-1.4.1.tar.xz https://ftpmirror.gnu.org/mpc/mpc-1.4.1.tar.xz https://mirrors.kernel.org/gnu/mpc/mpc-1.4.1.tar.xz
+mpfr-4.2.2.tar.xz https://ftp.gnu.org/gnu/mpfr/mpfr-4.2.2.tar.xz https://distfiles.alpinelinux.org/distfiles/v3.24/mpfr-4.2.2.tar.xz https://distfiles.gentoo.org/distfiles/df/mpfr-4.2.2.tar.xz https://ftp.fau.de/gnu/mpfr/mpfr-4.2.2.tar.xz https://ftpmirror.gnu.org/mpfr/mpfr-4.2.2.tar.xz https://mirrors.kernel.org/gnu/mpfr/mpfr-4.2.2.tar.xz
+musl-1.2.6.tar.gz https://musl.libc.org/releases/musl-1.2.6.tar.gz https://distfiles.alpinelinux.org/distfiles/edge/musl-1.2.6.tar.gz https://distfiles.alpinelinux.org/distfiles/v3.24/musl-1.2.6.tar.gz https://distfiles.gentoo.org/distfiles/9d/musl-1.2.6.tar.gz
+libressl-4.4.0.tar.gz https://ftp.openbsd.org/pub/OpenBSD/LibreSSL/libressl-4.4.0.tar.gz https://cdn.openbsd.org/pub/OpenBSD/LibreSSL/libressl-4.4.0.tar.gz https://cloudflare.cdn.openbsd.org/pub/OpenBSD/LibreSSL/libressl-4.4.0.tar.gz https://ftp.eu.openbsd.org/pub/OpenBSD/LibreSSL/libressl-4.4.0.tar.gz
+zlib-ng-2.3.3.tar.gz https://github.com/zlib-ng/zlib-ng/archive/refs/tags/2.3.3.tar.gz https://codeload.github.com/zlib-ng/zlib-ng/tar.gz/refs/tags/2.3.3 https://distfiles.alpinelinux.org/distfiles/v3.24/zlib-ng-2.3.3.tar.gz https://distfiles.gentoo.org/distfiles/c0/zlib-ng-2.3.3.tar.gz
+curl-8.23.0.tar.xz https://curl.se/download/curl-8.23.0.tar.xz https://distfiles.alpinelinux.org/distfiles/edge/curl-8.23.0.tar.xz https://distfiles.alpinelinux.org/distfiles/v3.24/curl-8.23.0.tar.xz https://distfiles.gentoo.org/distfiles/56/curl-8.23.0.tar.xz
+libssh2-1.11.1.tar.xz https://libssh2.org/download/libssh2-1.11.1.tar.xz https://distfiles.gentoo.org/distfiles/34/libssh2-1.11.1.tar.xz
+ccache-4.14.2.tar.xz https://github.com/ccache/ccache/releases/download/v4.14.2/ccache-4.14.2.tar.xz https://downloads.sourceforge.net/project/ccache.mirror/v4.14.2/ccache-4.14.2.tar.xz https://linux.yz.yamagata-u.ac.jp/pub/openindiana/oi-userland/source-archives/ccache-4.14.2.tar.xz https://mirror.sobukus.de/files/grimoire/devel/ccache-4.14.2.tar.xz
+ncurses-6.6.tar.gz https://ftp.gnu.org/gnu/ncurses/ncurses-6.6.tar.gz https://distfiles.gentoo.org/distfiles/ff/ncurses-6.6.tar.gz https://ftp.fau.de/gnu/ncurses/ncurses-6.6.tar.gz https://ftpmirror.gnu.org/ncurses/ncurses-6.6.tar.gz https://mirrors.kernel.org/gnu/ncurses/ncurses-6.6.tar.gz
+readline-8.3.tar.gz https://ftpmirror.gnu.org/readline/readline-8.3.tar.gz https://distfiles.alpinelinux.org/distfiles/v3.24/readline-8.3.tar.gz https://distfiles.gentoo.org/distfiles/23/readline-8.3.tar.gz https://ftp.fau.de/gnu/readline/readline-8.3.tar.gz https://ftp.gnu.org/gnu/readline/readline-8.3.tar.gz https://mirrors.kernel.org/gnu/readline/readline-8.3.tar.gz
+kyotocabinet-1.2.80.tar.gz https://dbmx.net/kyotocabinet/pkg/kyotocabinet-1.2.80.tar.gz https://distfiles.alpinelinux.org/distfiles/v3.24/kyotocabinet-1.2.80.tar.gz https://distfiles.gentoo.org/distfiles/34/kyotocabinet-1.2.80.tar.gz
 boost-1.92.0.tar.xz https://github.com/boostorg/boost/releases/download/boost-1.92.0/boost-1.92.0-cmake.tar.xz
-sqlite-autoconf-3540100.tar.gz https://sqlite.org/2026/sqlite-autoconf-3540100.tar.gz
-zeromq-4.3.5.tar.gz https://github.com/zeromq/libzmq/releases/download/v4.3.5/zeromq-4.3.5.tar.gz
-nettle-3.10.2.tar.gz https://ftp.gnu.org/gnu/nettle/nettle-3.10.2.tar.gz
-gnutls-3.8.13.tar.xz https://www.gnupg.org/ftp/gcrypt/gnutls/v3.8/gnutls-3.8.13.tar.xz
-libsodium-1.0.22.tar.gz https://github.com/jedisct1/libsodium/releases/download/1.0.22-RELEASE/libsodium-1.0.22.tar.gz
-SDL3-3.4.18.tar.gz https://github.com/libsdl-org/SDL/releases/download/release-3.4.18/SDL3-3.4.18.tar.gz
-SDL3_image-3.4.8.tar.gz https://github.com/libsdl-org/SDL_image/releases/download/release-3.4.8/SDL3_image-3.4.8.tar.gz
-SDL3_ttf-3.2.2.tar.gz https://github.com/libsdl-org/SDL_ttf/releases/download/release-3.2.2/SDL3_ttf-3.2.2.tar.gz
-freetype-2.15.0.tar.xz https://download.savannah.gnu.org/releases/freetype/freetype-2.15.0.tar.xz
-harfbuzz-15.0.0.tar.xz https://github.com/harfbuzz/harfbuzz/releases/download/15.0.0/harfbuzz-15.0.0.tar.xz
-imgui-1.93.0.tar.gz https://github.com/ocornut/imgui/archive/refs/tags/v1.93.0.tar.gz
-libffi-3.8.1.tar.gz https://github.com/libffi/libffi/releases/download/v3.8.1/libffi-3.8.1.tar.gz
-pcre2-10.49.tar.gz https://github.com/PCRE2Project/pcre2/releases/download/pcre2-10.49/pcre2-10.49.tar.gz
-glib-2.90.1.tar.xz https://download.gnome.org/sources/glib/2.90/glib-2.90.1.tar.xz
-util-linux-2.42.4.tar.xz https://www.kernel.org/pub/linux/utils/util-linux/v2.42/util-linux-2.42.4.tar.xz
-cairo-1.18.6.tar.xz https://cairographics.org/releases/cairo-1.18.6.tar.xz
-pixman-0.46.4.tar.xz https://cairographics.org/releases/pixman-0.46.4.tar.xz
-libpng-1.6.59.tar.gz https://github.com/pnggroup/libpng/archive/refs/tags/v1.6.59.tar.gz
-pango-1.58.2.tar.xz https://download.gnome.org/sources/pango/1.58/pango-1.58.2.tar.xz
-fontconfig-2.18.4.tar.xz https://gitlab.freedesktop.org/api/v4/projects/890/packages/generic/fontconfig/2.18.4/fontconfig-2.18.4.tar.xz
-fribidi-1.0.18.tar.xz https://github.com/fribidi/fribidi/releases/download/v1.0.18/fribidi-1.0.18.tar.xz
-libxml2-2.15.4.tar.xz https://download.gnome.org/sources/libxml2/2.15/libxml2-2.15.4.tar.xz
-librsvg-2.62.4.tar.xz https://download.gnome.org/sources/librsvg/2.62/librsvg-2.62.4.tar.xz
-alsa-lib-1.2.16.1.tar.bz2 https://www.alsa-project.org/files/pub/lib/alsa-lib-1.2.16.1.tar.bz2
-rustc-1.96.1-x86_64-unknown-linux-gnu.tar.xz https://static.rust-lang.org/dist/2026-06-30/rustc-1.96.1-x86_64-unknown-linux-gnu.tar.xz
-rustc-1.96.1-x86_64-unknown-linux-musl.tar.xz https://static.rust-lang.org/dist/2026-06-30/rustc-1.96.1-x86_64-unknown-linux-musl.tar.xz
-cargo-1.96.1-x86_64-unknown-linux-gnu.tar.xz https://static.rust-lang.org/dist/2026-06-30/cargo-1.96.1-x86_64-unknown-linux-gnu.tar.xz
-cargo-1.96.1-x86_64-unknown-linux-musl.tar.xz https://static.rust-lang.org/dist/2026-06-30/cargo-1.96.1-x86_64-unknown-linux-musl.tar.xz
-rust-std-1.96.1-x86_64-unknown-linux-gnu.tar.xz https://static.rust-lang.org/dist/2026-06-30/rust-std-1.96.1-x86_64-unknown-linux-gnu.tar.xz
-rust-std-1.96.1-x86_64-unknown-linux-musl.tar.xz https://static.rust-lang.org/dist/2026-06-30/rust-std-1.96.1-x86_64-unknown-linux-musl.tar.xz
-rust-std-1.96.1-aarch64-unknown-linux-musl.tar.xz https://static.rust-lang.org/dist/2026-06-30/rust-std-1.96.1-aarch64-unknown-linux-musl.tar.xz
-rust-std-1.96.1-arm-unknown-linux-musleabihf.tar.xz https://static.rust-lang.org/dist/2026-06-30/rust-std-1.96.1-arm-unknown-linux-musleabihf.tar.xz
-rust-std-1.96.1-riscv64gc-unknown-linux-musl.tar.xz https://static.rust-lang.org/dist/2026-06-30/rust-std-1.96.1-riscv64gc-unknown-linux-musl.tar.xz
+sqlite-autoconf-3540100.tar.gz https://sqlite.org/2026/sqlite-autoconf-3540100.tar.gz https://distfiles.alpinelinux.org/distfiles/edge/sqlite-autoconf-3540100.tar.gz https://www.sqlite.org/2026/sqlite-autoconf-3540100.tar.gz
+zeromq-4.3.5.tar.gz https://github.com/zeromq/libzmq/releases/download/v4.3.5/zeromq-4.3.5.tar.gz https://distfiles.alpinelinux.org/distfiles/v3.24/zeromq-4.3.5.tar.gz https://distfiles.gentoo.org/distfiles/ec/zeromq-4.3.5.tar.gz
+nettle-3.10.2.tar.gz https://ftp.gnu.org/gnu/nettle/nettle-3.10.2.tar.gz https://distfiles.alpinelinux.org/distfiles/v3.24/nettle-3.10.2.tar.gz https://distfiles.gentoo.org/distfiles/95/nettle-3.10.2.tar.gz https://ftp.fau.de/gnu/nettle/nettle-3.10.2.tar.gz https://ftpmirror.gnu.org/nettle/nettle-3.10.2.tar.gz https://mirrors.kernel.org/gnu/nettle/nettle-3.10.2.tar.gz
+gnutls-3.8.13.tar.xz https://www.gnupg.org/ftp/gcrypt/gnutls/v3.8/gnutls-3.8.13.tar.xz https://distfiles.alpinelinux.org/distfiles/v3.24/gnutls-3.8.13.tar.xz https://distfiles.gentoo.org/distfiles/59/gnutls-3.8.13.tar.xz https://gnupg.org/ftp/gcrypt/gnutls/v3.8/gnutls-3.8.13.tar.xz
+libsodium-1.0.22.tar.gz https://github.com/jedisct1/libsodium/releases/download/1.0.22-RELEASE/libsodium-1.0.22.tar.gz https://distfiles.gentoo.org/distfiles/03/libsodium-1.0.22.tar.gz https://download.libsodium.org/libsodium/releases/libsodium-1.0.22.tar.gz
+SDL3-3.4.18.tar.gz https://github.com/libsdl-org/SDL/releases/download/release-3.4.18/SDL3-3.4.18.tar.gz https://distfiles.alpinelinux.org/distfiles/edge/SDL3-3.4.18.tar.gz https://distfiles.gentoo.org/distfiles/41/SDL3-3.4.18.tar.gz
+SDL3_image-3.4.8.tar.gz https://github.com/libsdl-org/SDL_image/releases/download/release-3.4.8/SDL3_image-3.4.8.tar.gz https://linux.yz.yamagata-u.ac.jp/pub/openindiana/oi-userland/source-archives/SDL3_image-3.4.8.tar.gz https://www.libsdl.org/projects/SDL_image/release/SDL3_image-3.4.8.tar.gz
+SDL3_ttf-3.2.2.tar.gz https://github.com/libsdl-org/SDL_ttf/releases/download/release-3.2.2/SDL3_ttf-3.2.2.tar.gz https://distfiles.alpinelinux.org/distfiles/v3.24/SDL3_ttf-3.2.2.tar.gz
+freetype-2.15.0.tar.xz https://download.savannah.gnu.org/releases/freetype/freetype-2.15.0.tar.xz https://distfiles.gentoo.org/distfiles/ee/freetype-2.15.0.tar.xz https://downloads.sourceforge.net/project/freetype/freetype2/2.15.0/freetype-2.15.0.tar.xz
+harfbuzz-15.0.0.tar.xz https://github.com/harfbuzz/harfbuzz/releases/download/15.0.0/harfbuzz-15.0.0.tar.xz https://ftp.osuosl.org/pub/blfs/conglomeration/harfbuzz/harfbuzz-15.0.0.tar.xz
+imgui-1.93.0.tar.gz https://github.com/ocornut/imgui/archive/refs/tags/v1.93.0.tar.gz https://codeload.github.com/ocornut/imgui/tar.gz/refs/tags/v1.93.0
+libffi-3.8.1.tar.gz https://github.com/libffi/libffi/releases/download/v3.8.1/libffi-3.8.1.tar.gz https://distfiles.alpinelinux.org/distfiles/edge/libffi-3.8.1.tar.gz https://distfiles.alpinelinux.org/distfiles/v3.24/libffi-3.8.1.tar.gz https://distfiles.gentoo.org/distfiles/86/libffi-3.8.1.tar.gz
+pcre2-10.49.tar.gz https://github.com/PCRE2Project/pcre2/releases/download/pcre2-10.49/pcre2-10.49.tar.gz https://cdn.netbsd.org/pub/pkgsrc/distfiles/pcre2-10.49.tar.gz https://ftp.openbsd.org/pub/OpenBSD/distfiles/pcre2-10.49.tar.gz
+glib-2.90.1.tar.xz https://download.gnome.org/sources/glib/2.90/glib-2.90.1.tar.xz https://distfiles.alpinelinux.org/distfiles/edge/glib-2.90.1.tar.xz https://ftp.gnome.org/pub/GNOME/sources/glib/2.90/glib-2.90.1.tar.xz
+util-linux-2.42.4.tar.xz https://www.kernel.org/pub/linux/utils/util-linux/v2.42/util-linux-2.42.4.tar.xz https://cdn.kernel.org/pub/linux/utils/util-linux/v2.42/util-linux-2.42.4.tar.xz https://distfiles.alpinelinux.org/distfiles/edge/util-linux-2.42.4.tar.xz https://distfiles.gentoo.org/distfiles/b2/util-linux-2.42.4.tar.xz https://mirrors.edge.kernel.org/pub/linux/utils/util-linux/v2.42/util-linux-2.42.4.tar.xz https://mirrors.kernel.org/pub/linux/utils/util-linux/v2.42/util-linux-2.42.4.tar.xz
+cairo-1.18.6.tar.xz https://cairographics.org/releases/cairo-1.18.6.tar.xz https://distfiles.macports.org/cairo/cairo-1.18.6.tar.xz https://ftp.osuosl.org/pub/blfs/conglomeration/cairo/cairo-1.18.6.tar.xz https://www.cairographics.org/releases/cairo-1.18.6.tar.xz
+pixman-0.46.4.tar.xz https://cairographics.org/releases/pixman-0.46.4.tar.xz https://distfiles.alpinelinux.org/distfiles/v3.24/pixman-0.46.4.tar.xz https://distfiles.gentoo.org/distfiles/52/pixman-0.46.4.tar.xz
+libpng-1.6.59.tar.gz https://github.com/pnggroup/libpng/archive/refs/tags/v1.6.59.tar.gz https://codeload.github.com/pnggroup/libpng/tar.gz/refs/tags/v1.6.59 https://distfiles.alpinelinux.org/distfiles/edge/libpng-1.6.59.tar.gz https://distfiles.alpinelinux.org/distfiles/v3.24/libpng-1.6.59.tar.gz
+pango-1.58.2.tar.xz https://download.gnome.org/sources/pango/1.58/pango-1.58.2.tar.xz https://distfiles.alpinelinux.org/distfiles/edge/pango-1.58.2.tar.xz https://distfiles.gentoo.org/distfiles/6a/pango-1.58.2.tar.xz https://ftp.gnome.org/pub/GNOME/sources/pango/1.58/pango-1.58.2.tar.xz
+fontconfig-2.18.4.tar.xz https://gitlab.freedesktop.org/api/v4/projects/890/packages/generic/fontconfig/2.18.4/fontconfig-2.18.4.tar.xz https://distfiles.alpinelinux.org/distfiles/edge/fontconfig-2.18.4.tar.xz https://distfiles.gentoo.org/distfiles/22/fontconfig-2.18.4.tar.xz
+fribidi-1.0.18.tar.xz https://github.com/fribidi/fribidi/releases/download/v1.0.18/fribidi-1.0.18.tar.xz https://distfiles.alpinelinux.org/distfiles/edge/fribidi-1.0.18.tar.xz
+libxml2-2.15.4.tar.xz https://download.gnome.org/sources/libxml2/2.15/libxml2-2.15.4.tar.xz https://distfiles.gentoo.org/distfiles/fd/libxml2-2.15.4.tar.xz https://ftp.gnome.org/pub/GNOME/sources/libxml2/2.15/libxml2-2.15.4.tar.xz
+librsvg-2.62.4.tar.xz https://download.gnome.org/sources/librsvg/2.62/librsvg-2.62.4.tar.xz https://distfiles.gentoo.org/distfiles/21/librsvg-2.62.4.tar.xz https://ftp.gnome.org/pub/GNOME/sources/librsvg/2.62/librsvg-2.62.4.tar.xz
+alsa-lib-1.2.16.1.tar.bz2 https://www.alsa-project.org/files/pub/lib/alsa-lib-1.2.16.1.tar.bz2 https://distfiles.alpinelinux.org/distfiles/edge/alsa-lib-1.2.16.1.tar.bz2 https://distfiles.gentoo.org/distfiles/33/alsa-lib-1.2.16.1.tar.bz2
+rustc-1.96.1-x86_64-unknown-linux-gnu.tar.xz https://static.rust-lang.org/dist/2026-06-30/rustc-1.96.1-x86_64-unknown-linux-gnu.tar.xz https://mirrors.sjtug.sjtu.edu.cn/rust-static/dist/2026-06-30/rustc-1.96.1-x86_64-unknown-linux-gnu.tar.xz https://mirrors.ustc.edu.cn/rust-static/dist/2026-06-30/rustc-1.96.1-x86_64-unknown-linux-gnu.tar.xz https://rsproxy.cn/dist/2026-06-30/rustc-1.96.1-x86_64-unknown-linux-gnu.tar.xz
+rustc-1.96.1-x86_64-unknown-linux-musl.tar.xz https://static.rust-lang.org/dist/2026-06-30/rustc-1.96.1-x86_64-unknown-linux-musl.tar.xz https://mirrors.sjtug.sjtu.edu.cn/rust-static/dist/2026-06-30/rustc-1.96.1-x86_64-unknown-linux-musl.tar.xz https://rsproxy.cn/dist/2026-06-30/rustc-1.96.1-x86_64-unknown-linux-musl.tar.xz
+cargo-1.96.1-x86_64-unknown-linux-gnu.tar.xz https://static.rust-lang.org/dist/2026-06-30/cargo-1.96.1-x86_64-unknown-linux-gnu.tar.xz https://mirrors.sjtug.sjtu.edu.cn/rust-static/dist/2026-06-30/cargo-1.96.1-x86_64-unknown-linux-gnu.tar.xz https://mirrors.ustc.edu.cn/rust-static/dist/2026-06-30/cargo-1.96.1-x86_64-unknown-linux-gnu.tar.xz https://rsproxy.cn/dist/2026-06-30/cargo-1.96.1-x86_64-unknown-linux-gnu.tar.xz
+cargo-1.96.1-x86_64-unknown-linux-musl.tar.xz https://static.rust-lang.org/dist/2026-06-30/cargo-1.96.1-x86_64-unknown-linux-musl.tar.xz https://mirrors.sjtug.sjtu.edu.cn/rust-static/dist/2026-06-30/cargo-1.96.1-x86_64-unknown-linux-musl.tar.xz https://rsproxy.cn/dist/2026-06-30/cargo-1.96.1-x86_64-unknown-linux-musl.tar.xz
+rust-std-1.96.1-x86_64-unknown-linux-gnu.tar.xz https://static.rust-lang.org/dist/2026-06-30/rust-std-1.96.1-x86_64-unknown-linux-gnu.tar.xz https://mirrors.sjtug.sjtu.edu.cn/rust-static/dist/2026-06-30/rust-std-1.96.1-x86_64-unknown-linux-gnu.tar.xz https://mirrors.ustc.edu.cn/rust-static/dist/2026-06-30/rust-std-1.96.1-x86_64-unknown-linux-gnu.tar.xz https://rsproxy.cn/dist/2026-06-30/rust-std-1.96.1-x86_64-unknown-linux-gnu.tar.xz
+rust-std-1.96.1-x86_64-unknown-linux-musl.tar.xz https://static.rust-lang.org/dist/2026-06-30/rust-std-1.96.1-x86_64-unknown-linux-musl.tar.xz https://mirrors.sjtug.sjtu.edu.cn/rust-static/dist/2026-06-30/rust-std-1.96.1-x86_64-unknown-linux-musl.tar.xz https://mirrors.ustc.edu.cn/rust-static/dist/2026-06-30/rust-std-1.96.1-x86_64-unknown-linux-musl.tar.xz https://rsproxy.cn/dist/2026-06-30/rust-std-1.96.1-x86_64-unknown-linux-musl.tar.xz
+rust-std-1.96.1-aarch64-unknown-linux-musl.tar.xz https://static.rust-lang.org/dist/2026-06-30/rust-std-1.96.1-aarch64-unknown-linux-musl.tar.xz https://mirrors.sjtug.sjtu.edu.cn/rust-static/dist/2026-06-30/rust-std-1.96.1-aarch64-unknown-linux-musl.tar.xz https://mirrors.ustc.edu.cn/rust-static/dist/2026-06-30/rust-std-1.96.1-aarch64-unknown-linux-musl.tar.xz https://rsproxy.cn/dist/2026-06-30/rust-std-1.96.1-aarch64-unknown-linux-musl.tar.xz
+rust-std-1.96.1-arm-unknown-linux-musleabihf.tar.xz https://static.rust-lang.org/dist/2026-06-30/rust-std-1.96.1-arm-unknown-linux-musleabihf.tar.xz https://mirrors.sjtug.sjtu.edu.cn/rust-static/dist/2026-06-30/rust-std-1.96.1-arm-unknown-linux-musleabihf.tar.xz https://rsproxy.cn/dist/2026-06-30/rust-std-1.96.1-arm-unknown-linux-musleabihf.tar.xz
+rust-std-1.96.1-riscv64gc-unknown-linux-musl.tar.xz https://static.rust-lang.org/dist/2026-06-30/rust-std-1.96.1-riscv64gc-unknown-linux-musl.tar.xz https://mirrors.sjtug.sjtu.edu.cn/rust-static/dist/2026-06-30/rust-std-1.96.1-riscv64gc-unknown-linux-musl.tar.xz https://rsproxy.cn/dist/2026-06-30/rust-std-1.96.1-riscv64gc-unknown-linux-musl.tar.xz
 cargo-c-0.10.28-x86_64-unknown-linux-musl.tar.gz https://github.com/lu-zero/cargo-c/releases/download/v0.10.28/cargo-c-x86_64-unknown-linux-musl.tar.gz
-file-5.48.tar.gz https://www.astron.com/pub/file/file-5.48.tar.gz
-ffmpeg-9.1.tar.xz https://ffmpeg.org/releases/ffmpeg-9.1.tar.xz
-dav1d-1.5.5.tar.xz https://download.videolan.org/pub/videolan/dav1d/1.5.5/dav1d-1.5.5.tar.xz
-libvpx-1.17.0.tar.gz https://github.com/webmproject/libvpx/archive/refs/tags/v1.17.0.tar.gz
-libjxl-0.13.0.tar.gz https://github.com/libjxl/libjxl/archive/refs/tags/v0.13.0.tar.gz
-highway-1.4.0.tar.gz https://github.com/google/highway/releases/download/1.4.0/highway-1.4.0.tar.gz
-brotli-1.2.1.tar.gz https://github.com/google/brotli/archive/refs/tags/v1.2.1.tar.gz
-libass-0.17.5.tar.xz https://github.com/libass/libass/releases/download/0.17.5/libass-0.17.5.tar.xz
-zimg-3.0.6.tar.gz https://github.com/sekrit-twc/zimg/archive/refs/tags/release-3.0.6.tar.gz
-bzip2-1.0.8.tar.gz https://sourceware.org/pub/bzip2/bzip2-1.0.8.tar.gz
-xz-5.8.4.tar.xz https://github.com/tukaani-project/xz/releases/download/v5.8.4/xz-5.8.4.tar.xz
-lcms2-2.20.tar.gz https://github.com/mm2/Little-CMS/releases/download/lcms2.20/lcms2-2.20.tar.gz
-libX11-1.8.14.tar.xz https://xorg.freedesktop.org/archive/individual/lib/libX11-1.8.14.tar.xz
-libXScrnSaver-1.2.5.tar.xz https://xorg.freedesktop.org/archive/individual/lib/libXScrnSaver-1.2.5.tar.xz
-libXau-1.0.12.tar.xz https://xorg.freedesktop.org/archive/individual/lib/libXau-1.0.12.tar.xz
-libXcursor-1.2.3.tar.xz https://xorg.freedesktop.org/archive/individual/lib/libXcursor-1.2.3.tar.xz
-libXext-1.3.7.tar.xz https://xorg.freedesktop.org/archive/individual/lib/libXext-1.3.7.tar.xz
-libXfixes-6.0.2.tar.xz https://xorg.freedesktop.org/archive/individual/lib/libXfixes-6.0.2.tar.xz
-libXi-1.8.4.tar.xz https://xorg.freedesktop.org/archive/individual/lib/libXi-1.8.4.tar.xz
-libXrandr-1.5.5.tar.xz https://xorg.freedesktop.org/archive/individual/lib/libXrandr-1.5.5.tar.xz
-libXrender-0.9.13.tar.xz https://xorg.freedesktop.org/archive/individual/lib/libXrender-0.9.13.tar.xz
-libXtst-1.2.5.tar.xz https://xorg.freedesktop.org/archive/individual/lib/libXtst-1.2.5.tar.xz
-libxcb-1.17.0.tar.xz https://xorg.freedesktop.org/archive/individual/xcb/libxcb-1.17.0.tar.xz
-xcb-proto-1.17.0.tar.xz https://xorg.freedesktop.org/archive/individual/xcb/xcb-proto-1.17.0.tar.xz
-xorgproto-2026.1.tar.xz https://xorg.freedesktop.org/archive/individual/proto/xorgproto-2026.1.tar.xz
-xtrans-1.6.0.tar.xz https://xorg.freedesktop.org/archive/individual/lib/xtrans-1.6.0.tar.xz
+file-5.48.tar.gz https://www.astron.com/pub/file/file-5.48.tar.gz https://distfiles.alpinelinux.org/distfiles/edge/file-5.48.tar.gz https://distfiles.gentoo.org/distfiles/98/file-5.48.tar.gz
+ffmpeg-9.1.tar.xz https://ffmpeg.org/releases/ffmpeg-9.1.tar.xz https://distfiles.alpinelinux.org/distfiles/edge/ffmpeg-9.1.tar.xz https://distfiles.gentoo.org/distfiles/ca/ffmpeg-9.1.tar.xz https://www.ffmpeg.org/releases/ffmpeg-9.1.tar.xz
+dav1d-1.5.5.tar.xz https://download.videolan.org/pub/videolan/dav1d/1.5.5/dav1d-1.5.5.tar.xz https://ftp.fau.de/videolan/dav1d/1.5.5/dav1d-1.5.5.tar.xz
+libvpx-1.17.0.tar.gz https://github.com/webmproject/libvpx/archive/refs/tags/v1.17.0.tar.gz https://codeload.github.com/webmproject/libvpx/tar.gz/refs/tags/v1.17.0
+libjxl-0.13.0.tar.gz https://github.com/libjxl/libjxl/archive/refs/tags/v0.13.0.tar.gz https://codeload.github.com/libjxl/libjxl/tar.gz/refs/tags/v0.13.0 https://distfiles.gentoo.org/distfiles/7c/libjxl-0.13.0.tar.gz
+highway-1.4.0.tar.gz https://github.com/google/highway/releases/download/1.4.0/highway-1.4.0.tar.gz https://distfiles.macports.org/highway/highway-1.4.0.tar.gz
+brotli-1.2.1.tar.gz https://github.com/google/brotli/archive/refs/tags/v1.2.1.tar.gz https://codeload.github.com/google/brotli/tar.gz/refs/tags/v1.2.1 https://distfiles.alpinelinux.org/distfiles/edge/brotli-1.2.1.tar.gz https://distfiles.alpinelinux.org/distfiles/v3.24/brotli-1.2.1.tar.gz https://distfiles.gentoo.org/distfiles/ae/brotli-1.2.1.tar.gz
+libass-0.17.5.tar.xz https://github.com/libass/libass/releases/download/0.17.5/libass-0.17.5.tar.xz https://distfiles.alpinelinux.org/distfiles/edge/libass-0.17.5.tar.xz https://distfiles.gentoo.org/distfiles/ae/libass-0.17.5.tar.xz
+zimg-3.0.6.tar.gz https://github.com/sekrit-twc/zimg/archive/refs/tags/release-3.0.6.tar.gz https://codeload.github.com/sekrit-twc/zimg/tar.gz/refs/tags/release-3.0.6 https://distfiles.alpinelinux.org/distfiles/v3.24/zimg-3.0.6.tar.gz https://distfiles.gentoo.org/distfiles/3c/zimg-3.0.6.tar.gz
+bzip2-1.0.8.tar.gz https://sourceware.org/pub/bzip2/bzip2-1.0.8.tar.gz https://distfiles.alpinelinux.org/distfiles/v3.24/bzip2-1.0.8.tar.gz https://distfiles.gentoo.org/distfiles/1c/bzip2-1.0.8.tar.gz https://mirrors.kernel.org/sourceware/bzip2/bzip2-1.0.8.tar.gz
+xz-5.8.4.tar.xz https://github.com/tukaani-project/xz/releases/download/v5.8.4/xz-5.8.4.tar.xz https://downloads.sourceforge.net/project/lzmautils/xz-5.8.4.tar.xz https://linux.yz.yamagata-u.ac.jp/pub/openindiana/oi-userland/source-archives/xz-5.8.4.tar.xz
+lcms2-2.20.tar.gz https://github.com/mm2/Little-CMS/releases/download/lcms2.20/lcms2-2.20.tar.gz https://distfiles.macports.org/lcms2/lcms2-2.20.tar.gz https://downloads.sourceforge.net/project/lcms/lcms/2.20/lcms2-2.20.tar.gz https://ftp.osuosl.org/pub/blfs/conglomeration/lcms2/lcms2-2.20.tar.gz
+libX11-1.8.14.tar.xz https://xorg.freedesktop.org/archive/individual/lib/libX11-1.8.14.tar.xz https://distfiles.alpinelinux.org/distfiles/edge/libX11-1.8.14.tar.xz https://distfiles.alpinelinux.org/distfiles/v3.24/libX11-1.8.14.tar.xz https://distfiles.gentoo.org/distfiles/81/libX11-1.8.14.tar.xz https://www.x.org/releases/individual/lib/libX11-1.8.14.tar.xz
+libXScrnSaver-1.2.5.tar.xz https://xorg.freedesktop.org/archive/individual/lib/libXScrnSaver-1.2.5.tar.xz https://distfiles.alpinelinux.org/distfiles/v3.24/libXScrnSaver-1.2.5.tar.xz https://distfiles.gentoo.org/distfiles/99/libXScrnSaver-1.2.5.tar.xz https://www.x.org/releases/individual/lib/libXScrnSaver-1.2.5.tar.xz
+libXau-1.0.12.tar.xz https://xorg.freedesktop.org/archive/individual/lib/libXau-1.0.12.tar.xz https://distfiles.alpinelinux.org/distfiles/v3.24/libXau-1.0.12.tar.xz https://distfiles.gentoo.org/distfiles/2b/libXau-1.0.12.tar.xz https://www.x.org/releases/individual/lib/libXau-1.0.12.tar.xz
+libXcursor-1.2.3.tar.xz https://xorg.freedesktop.org/archive/individual/lib/libXcursor-1.2.3.tar.xz https://distfiles.alpinelinux.org/distfiles/v3.24/libXcursor-1.2.3.tar.xz https://distfiles.gentoo.org/distfiles/79/libXcursor-1.2.3.tar.xz https://www.x.org/releases/individual/lib/libXcursor-1.2.3.tar.xz
+libXext-1.3.7.tar.xz https://xorg.freedesktop.org/archive/individual/lib/libXext-1.3.7.tar.xz https://distfiles.alpinelinux.org/distfiles/v3.24/libXext-1.3.7.tar.xz https://distfiles.gentoo.org/distfiles/29/libXext-1.3.7.tar.xz https://www.x.org/releases/individual/lib/libXext-1.3.7.tar.xz
+libXfixes-6.0.2.tar.xz https://xorg.freedesktop.org/archive/individual/lib/libXfixes-6.0.2.tar.xz https://distfiles.alpinelinux.org/distfiles/v3.24/libXfixes-6.0.2.tar.xz https://distfiles.gentoo.org/distfiles/f6/libXfixes-6.0.2.tar.xz https://www.x.org/releases/individual/lib/libXfixes-6.0.2.tar.xz
+libXi-1.8.4.tar.xz https://xorg.freedesktop.org/archive/individual/lib/libXi-1.8.4.tar.xz https://distfiles.alpinelinux.org/distfiles/edge/libXi-1.8.4.tar.xz https://distfiles.alpinelinux.org/distfiles/v3.24/libXi-1.8.4.tar.xz https://distfiles.gentoo.org/distfiles/f2/libXi-1.8.4.tar.xz https://www.x.org/releases/individual/lib/libXi-1.8.4.tar.xz
+libXrandr-1.5.5.tar.xz https://xorg.freedesktop.org/archive/individual/lib/libXrandr-1.5.5.tar.xz https://distfiles.alpinelinux.org/distfiles/v3.24/libXrandr-1.5.5.tar.xz https://distfiles.gentoo.org/distfiles/85/libXrandr-1.5.5.tar.xz https://www.x.org/releases/individual/lib/libXrandr-1.5.5.tar.xz
+libXrender-0.9.13.tar.xz https://xorg.freedesktop.org/archive/individual/lib/libXrender-0.9.13.tar.xz https://distfiles.alpinelinux.org/distfiles/edge/libXrender-0.9.13.tar.xz https://distfiles.alpinelinux.org/distfiles/v3.24/libXrender-0.9.13.tar.xz https://distfiles.gentoo.org/distfiles/f1/libXrender-0.9.13.tar.xz https://www.x.org/releases/individual/lib/libXrender-0.9.13.tar.xz
+libXtst-1.2.5.tar.xz https://xorg.freedesktop.org/archive/individual/lib/libXtst-1.2.5.tar.xz https://distfiles.alpinelinux.org/distfiles/v3.24/libXtst-1.2.5.tar.xz https://www.x.org/releases/individual/lib/libXtst-1.2.5.tar.xz
+libxcb-1.17.0.tar.xz https://xorg.freedesktop.org/archive/individual/xcb/libxcb-1.17.0.tar.xz https://distfiles.alpinelinux.org/distfiles/v3.24/libxcb-1.17.0.tar.xz https://distfiles.gentoo.org/distfiles/c1/libxcb-1.17.0.tar.xz https://www.x.org/releases/individual/xcb/libxcb-1.17.0.tar.xz
+xcb-proto-1.17.0.tar.xz https://xorg.freedesktop.org/archive/individual/xcb/xcb-proto-1.17.0.tar.xz https://distfiles.alpinelinux.org/distfiles/v3.24/xcb-proto-1.17.0.tar.xz https://distfiles.gentoo.org/distfiles/fa/xcb-proto-1.17.0.tar.xz https://www.x.org/releases/individual/xcb/xcb-proto-1.17.0.tar.xz
+xorgproto-2026.1.tar.xz https://xorg.freedesktop.org/archive/individual/proto/xorgproto-2026.1.tar.xz https://distfiles.gentoo.org/distfiles/5a/xorgproto-2026.1.tar.xz https://www.x.org/releases/individual/proto/xorgproto-2026.1.tar.xz
+xtrans-1.6.0.tar.xz https://xorg.freedesktop.org/archive/individual/lib/xtrans-1.6.0.tar.xz https://distfiles.alpinelinux.org/distfiles/v3.24/xtrans-1.6.0.tar.xz https://distfiles.gentoo.org/distfiles/07/xtrans-1.6.0.tar.xz https://www.x.org/releases/individual/lib/xtrans-1.6.0.tar.xz
