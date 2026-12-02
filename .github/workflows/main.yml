@@ -292,6 +292,8 @@ jobs:
         run: |
           bash scripts/assert-release-tag.sh "$RELEASE_TAG" "$GITHUB_SHA"
           printf 'tag=%s\npublished=true\n' "$RELEASE_TAG" >> "$GITHUB_OUTPUT"
+      # Evaluate the commits since the last release tag after matrix validation.
+      # A Conventional Commit with perf: can publish merged SDK optimisations.
       - name: Select version after all builds pass
         if: github.event_name == 'push'
         id: semantic-release
