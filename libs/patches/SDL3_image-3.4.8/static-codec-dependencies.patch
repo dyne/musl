@@ -1,0 +1,60 @@
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -1064,6 +1064,10 @@
+                 target_compile_definitions(${sdl3_image_target_name} PRIVATE "LOAD_TIF_DYNAMIC=\"${SDLIMAGE_DYNAMIC_TIF}\"")
+             else()
+                 target_link_libraries(${sdl3_image_target_name} PRIVATE ${SDLIMAGE_TIF_TARGET})
++                if(NOT SDLIMAGE_TIF_VENDORED)
++                    find_package(ZLIB REQUIRED)
++                    target_link_libraries(${sdl3_image_target_name} PRIVATE ZLIB::ZLIB)
++                endif()
+             endif()
+         endif()
+     endif()
+--- a/cmake/SDL3_imageConfig.cmake.in
++++ b/cmake/SDL3_imageConfig.cmake.in
+@@ -107,8 +107,11 @@
+             find_dependency(PNG)
+         endif()
+ 
+-        if(SDLIMAGE_TIF AND NOT TARGET TIFF::TIFF AND NOT SDLIMAGE_TIF_SHARED AND NOT (SDLIMAGE_BACKEND_IMAGEIO OR SDLIMAGE_BACKEND_WIC))
+-            find_dependency(TIFF)
++        if(SDLIMAGE_TIF AND NOT SDLIMAGE_TIF_SHARED AND NOT (SDLIMAGE_BACKEND_IMAGEIO OR SDLIMAGE_BACKEND_WIC))
++            if(NOT TARGET TIFF::TIFF)
++                find_dependency(TIFF)
++            endif()
++            find_dependency(ZLIB)
+         endif()
+ 
+         if(SDLIMAGE_WEBP AND NOT TARGET WebP::webp AND NOT SDLIMAGE_WEBP_SHARED)
+--- a/cmake/Findwebp.cmake
++++ b/cmake/Findwebp.cmake
+@@ -4,6 +4,10 @@
+     NAMES webp
+ )
+ 
++find_library(sharpyuv_LIBRARY
++    NAMES sharpyuv
++)
++
+ find_path(webp_INCLUDE_PATH
+     NAMES webp/decode.h
+ )
+@@ -43,7 +47,7 @@
+ set(webpmux_LINK_FLAGS "" CACHE STRING "Extra link flags of webpmux")
+ 
+ find_package_handle_standard_args(webp
+-    REQUIRED_VARS webp_LIBRARY webp_INCLUDE_PATH webpdemux_LIBRARY webpdemux_INCLUDE_PATH webpmux_LIBRARY webpmux_INCLUDE_PATH
++    REQUIRED_VARS webp_LIBRARY webp_INCLUDE_PATH webpdemux_LIBRARY webpdemux_INCLUDE_PATH webpmux_LIBRARY webpmux_INCLUDE_PATH sharpyuv_LIBRARY
+ )
+ 
+ if (webp_FOUND)
+@@ -53,7 +57,7 @@
+             IMPORTED_LOCATION "${webp_LIBRARY}"
+             INTERFACE_INCLUDE_DIRECTORIES "${webp_INCLUDE_PATH}"
+             INTERFACE_COMPILE_OPTIONS "${webp_COMPILE_FLAGS}"
+-            INTERFACE_LINK_LIBRARIES "${webp_LINK_LIBRARIES}"
++            INTERFACE_LINK_LIBRARIES "${webp_LINK_LIBRARIES};${sharpyuv_LIBRARY}"
+             INTERFACE_LINK_FLAGS "${webp_LINK_FLAGS}"
+         )
+     endif()

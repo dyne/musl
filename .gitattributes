@@ -1,6 +1,7 @@
 # Unified diffs preserve upstream whitespace, including blank context lines.
 gcc-musl/patches/**/*.diff -whitespace
 libs/patches/SDL3-*/*.patch -whitespace
+libs/patches/SDL3_image-*/*.patch -whitespace
 libs/patches/firefox-*/*.patch -whitespace
 libs/patches/frei0r-*/*.patch -whitespace
 libs/patches/pipewire-*/*.patch -whitespace

@@ -64,6 +64,9 @@ use the installed prefix and include the transitive XCB and Xau dependencies.
 
 ## FreeJ SDK dependencies
 
+`static-codec-dependencies.patch` makes SDL_image 3.4.8's static CMake
+targets carry TIFF's zlib and WebP's SharpYUV dependencies.
+
 `cmake-policy-range.patch` corrects libsamplerate 0.2.2's CMake version range
 so CMake 4 uses the intended 3.18 policy level.
 
