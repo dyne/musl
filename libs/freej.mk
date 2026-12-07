@@ -119,7 +119,9 @@ $(VORBIS_OUTPUTS) &: $(B)/$(VORBIS)/.extracted $(OGG_OUTPUTS)
 	install -Dm644 "$(B)/$(VORBIS)/COPYING" "$(T)/share/licenses/libvorbis/COPYING"
 
 $(THEORA_OUTPUTS) &: $(B)/$(THEORA)/.extracted $(OGG_OUTPUTS) $(VORBIS_OUTPUTS)
-	$(call build-freej-autotools,$(THEORA),--disable-doc --disable-examples --disable-oggtest --disable-vorbistest)
+	# The ARM assembly probe selects a CPU override that drops the SDK's hard-float FPU.
+	$(call build-freej-autotools,$(THEORA),--disable-doc --disable-examples --disable-oggtest --disable-vorbistest \
+		$(if $(filter arm-linux-musleabihf,$(ARCH)),--disable-asm))
 	install -Dm644 "$(B)/$(THEORA)/COPYING" "$(T)/share/licenses/libtheora/COPYING"
 	install -Dm644 "$(B)/$(THEORA)/LICENSE" "$(T)/share/licenses/libtheora/LICENSE"
 

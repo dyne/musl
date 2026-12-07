@@ -77,3 +77,5 @@ embedded native protocol and client-node modules.
 The SpiderMonkey configure patch allows static libstdc++ linkage for the
 standalone engine. Packaging combines its engine, Rust and runtime
 support objects and leaves environment access to musl.
+`alpine-standalone-cargo-linker.patch` lets Cargo's Alpine host tools use the
+host linker when the standalone target and host share the same Rust tuple.
