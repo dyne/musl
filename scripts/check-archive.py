@@ -80,14 +80,15 @@ def check(arch, archive, profile="static-x11"):
                          f"{target}/include/lib{name}/{name}.h"})
     required.update(target + "/bin/" + tool for tool in ["ffmpeg", "ffprobe"])
     required.update(target + "/lib/lib" + lib + ".a" for lib in
-                    ["dav1d", "vpx", "jxl", "jxl_cms", "jxl_threads", "hwy", "brotlicommon",
+                    ["dav1d", "vpx", "opus", "jxl", "jxl_cms", "jxl_threads", "hwy", "brotlicommon",
                      "brotlidec", "brotlienc", "lcms2", "ass", "zimg", "bz2", "lzma"])
     required.update(target + "/lib/pkgconfig/" + lib + ".pc" for lib in
-                    ["dav1d", "vpx", "libjxl", "libjxl_cms", "libjxl_threads", "libhwy", "libbrotlicommon",
+                    ["dav1d", "vpx", "opus", "libjxl", "libjxl_cms", "libjxl_threads", "libhwy", "libbrotlicommon",
                      "libbrotlidec", "libbrotlienc", "lcms2", "libass", "zimg", "liblzma"])
+    required.update(target + "/include/opus/" + header for header in ["opus.h", "opus_multistream.h"])
     required.update(target + "/share/licenses/" + license for license in
                     ["ffmpeg/COPYING.LGPLv2.1", "ffmpeg/LICENSE.md", "dav1d/COPYING", "libvpx/LICENSE",
-                     "libvpx/PATENTS", "libjxl/LICENSE", "libjxl/PATENTS", "highway/LICENSE", "brotli/LICENSE",
+                     "libvpx/PATENTS", "opus/COPYING", "libjxl/LICENSE", "libjxl/PATENTS", "highway/LICENSE", "brotli/LICENSE",
                      "lcms2/LICENSE", "libass/COPYING", "zimg/COPYING", "bzip2/LICENSE", "xz/COPYING"])
     x11_config = target + "/lib/cmake/DyneX11/DyneX11Config.cmake"
     patterns = [target + "/lib/cmake/Boost-*/BoostConfig.cmake",

@@ -2,6 +2,7 @@
 import base64
 import json
 from pathlib import Path
+import struct
 import subprocess
 import sys
 import tempfile
@@ -56,3 +57,37 @@ with tempfile.TemporaryDirectory() as temporary:
 embedded = image_svg("data:image/png;base64," + base64.b64encode(png).decode())
 if decode_svg(embedded) != pixels:
     raise SystemExit("FFmpeg could not render a PNG embedded in an SVG")
+
+raw_input = ["-f", "rawvideo", "-pixel_format", "bgra", "-video_size", "32x32",
+             "-framerate", "8", "-i", "pipe:0"]
+frame = bytes(range(256)) * 16
+frames = frame + frame[::-1]
+
+reference = run(ffmpeg, [*raw_input, "-c:v", "ffv1", "-level", "3",
+                         "-f", "matroska", "pipe:1"], frames)
+decoded = run(ffmpeg, ["-i", "pipe:0", "-pix_fmt", "bgra", "-f", "rawvideo", "pipe:1"],
+              reference)
+if decoded != frames:
+    raise SystemExit("FFV1 Matroska export did not preserve the BGRA frames")
+
+with tempfile.TemporaryDirectory() as temporary:
+    audio = Path(temporary) / "audio.s16le"
+    # Two frames at 8 fps match a quarter second of mono audio at 48 kHz.
+    period = struct.pack("<48h", *([8192] * 24 + [-8192] * 24))
+    audio.write_bytes(period * 250)
+    webm = run(ffmpeg, [*raw_input, "-f", "s16le", "-ar", "48000", "-ac", "1",
+                       "-i", str(audio), "-c:v", "libvpx-vp9", "-pix_fmt", "yuv420p",
+                       "-c:a", "libopus", "-f", "webm", "pipe:1"], frames)
+
+streams = json.loads(run(ffprobe, ["-show_entries", "stream=codec_type,codec_name",
+                                   "-of", "json", "pipe:0"], webm))["streams"]
+if {stream["codec_type"]: stream["codec_name"] for stream in streams} != {
+    "video": "vp9", "audio": "opus",
+}:
+    raise SystemExit(f"Unexpected WebM streams: {streams}")
+
+video = run(ffmpeg, ["-i", "pipe:0", "-map", "0:v:0",
+                     "-pix_fmt", "yuv420p", "-f", "rawvideo", "pipe:1"], webm)
+audio = run(ffmpeg, ["-i", "pipe:0", "-map", "0:a:0", "-f", "s16le", "pipe:1"], webm)
+if len(video) != 2 * 32 * 32 * 3 // 2 or not any(audio):
+    raise SystemExit("Could not decode both frames and audio from the WebM export")

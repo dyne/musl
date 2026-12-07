@@ -20,9 +20,9 @@ use the development files from the build machine.
 | Compression and character conversion | zlib, bzip2, liblzma, and musl iconv |
 
 The SDK builds FFmpeg with software decoding and disables hardware
-accelerators, FFplay, frei0r, and device inputs and outputs. It enables five
-native encoders for exporting decoded data and running decode tests:
-`rawvideo`, `wrapped_avframe`, `pcm_s16le`, `pcm_f32le`, and `png`.
+accelerators, FFplay, frei0r, and device inputs and outputs. Its encoder set
+includes `rawvideo`, `wrapped_avframe`, `pcm_s16le`, `pcm_f32le`, `png`, `ffv1`,
+`libvpx-vp9`, and `libopus`.
 For WebM with alpha, select `-c:v libvpx` or `-c:v libvpx-vp9` before the input
 so FFmpeg decodes its alpha stream. FFmpeg uses dav1d directly for AV1 video.
 The JPEG XL libraries also link statically to Highway, Brotli, and Little CMS.
@@ -30,6 +30,25 @@ The JPEG XL libraries also link statically to Highway, Brotli, and Little CMS.
 LunaSVG renders static SVG graphics and text. It supports embedded images
 and omits filters, scripting, and animation. The SDK disables SVG image
 references to local files.
+
+## Export from FreeJ
+
+For lossless reference exports, use FFV1 in Matroska. FFV1 preserves
+BGRA frames, including the alpha channel.
+
+```sh
+"$SDK/bin/ffmpeg" -i input.mov -c:v ffv1 -level 3 -pix_fmt bgra -c:a pcm_s16le reference.mkv
+```
+
+For WebM video with audio, use VP9 through bundled libvpx and Opus through
+bundled libopus **1.6.1**.
+
+```sh
+"$SDK/bin/ffmpeg" -i input.mov -c:v libvpx-vp9 -pix_fmt yuv420p -c:a libopus export.webm
+```
+
+For the in-process API, select `avcodec_find_encoder(AV_CODEC_ID_FFV1)`
+for FFV1 and use the explicit encoder names `libvpx-vp9` and `libopus` for WebM.
 
 ## Write a frame to a buffer
 

@@ -51,8 +51,11 @@ int main(void)
         !avfilter_get_by_name("drawtext") || !avfilter_get_by_name("subtitles") ||
         !avfilter_get_by_name("zscale") ||
         !avcodec_find_decoder_by_name("libdav1d") || !avcodec_find_decoder_by_name("libjxl") ||
-        !avcodec_find_decoder_by_name("libvpx") || !avcodec_find_decoder_by_name("libvpx-vp9")) {
-        fputs("Missing a static FFmpeg library or decoding feature\n", stderr);
+        !avcodec_find_decoder_by_name("libvpx") || !avcodec_find_decoder_by_name("libvpx-vp9") ||
+        !avcodec_find_encoder(AV_CODEC_ID_FFV1) ||
+        !avcodec_find_encoder_by_name("libvpx-vp9") || !avcodec_find_encoder_by_name("libopus") ||
+        !av_guess_format("matroska", NULL, NULL) || !av_guess_format("webm", NULL, NULL)) {
+        fputs("Missing a static FFmpeg library, codec, or container format\n", stderr);
         return 1;
     }
 

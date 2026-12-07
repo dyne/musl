@@ -261,7 +261,7 @@ class LibraryBuilds(Workspace):
                                ("LIBXML2", "xml"), ("FONTCONFIG", "fontconfig"), ("FRIBIDI", "fribidi"),
                                ("CAIRO", "cairo"), ("PANGO", "pango"), ("PLUTOVG", "plutovg"),
                                ("LUNASVG", "lunasvg"), ("ALSA", "alsa"),
-                               ("DAV1D", "dav1d"), ("VPX", "vpx"), ("HWY", "hwy"), ("BROTLI", "brotli"),
+                               ("DAV1D", "dav1d"), ("VPX", "vpx"), ("OPUS", "opus"), ("HWY", "hwy"), ("BROTLI", "brotli"),
                                ("LCMS2", "lcms2"), ("JXL", "jxl"), ("ASS", "ass"), ("ZIMG", "zimg"),
                                ("BZIP2", "bz2"), ("XZ", "xz"), ("FFMPEG", "ffmpeg")]:
             recipe += f'\n$({variable}_OUTPUTS) &:\n'
@@ -291,7 +291,7 @@ class LibraryBuilds(Workspace):
                                       "sdl", "sdlimage", "sdlttf", "freetype", "harfbuzz", "imgui", "readline",
                                       "ffi", "pcre2", "glib", "uuid", "execinfo", "pixman", "png", "xml",
                                       "fontconfig", "fribidi", "cairo", "pango", "plutovg", "lunasvg", "alsa", "magic",
-                                      "dav1d", "vpx", "hwy", "brotli", "lcms2", "jxl", "ass", "zimg",
+                                      "dav1d", "vpx", "opus", "hwy", "brotli", "lcms2", "jxl", "ass", "zimg",
                                       "bz2", "xz", "ffmpeg"})
         self.assertLess(first.index("ssl"), first.index("ssh"))
         self.assertLess(first.index("ssh"), first.index("curl"))
@@ -306,7 +306,7 @@ class LibraryBuilds(Workspace):
                                       ("hwy", "jxl"), ("brotli", "jxl"), ("lcms2", "jxl"),
                                       ("fontconfig", "ass")]:
             self.assertLess(first.index(dependency), first.index(dependent))
-        for dependency in ["dav1d", "vpx", "jxl", "ass", "zimg", "bz2", "xz", "lunasvg", "gnutls"]:
+        for dependency in ["dav1d", "vpx", "opus", "jxl", "ass", "zimg", "bz2", "xz", "lunasvg", "gnutls"]:
             self.assertLess(first.index(dependency), first.index("ffmpeg"))
         self.make("libs")
         self.assertEqual(self.order(), first)
@@ -475,6 +475,7 @@ class LibraryBuilds(Workspace):
         self.make("libs")
         for output, rebuilt in [
             ("lib/pkgconfig/libjxl_threads.pc", ["jxl", "ffmpeg"]),
+            ("lib/pkgconfig/opus.pc", ["opus", "ffmpeg"]),
             ("bin/ffprobe", ["ffmpeg"]),
             ("include/libavformat/avformat.h", ["ffmpeg"]),
             ("lib/libswscale.a", ["ffmpeg"]),
@@ -515,9 +516,9 @@ class PackagePolicy(Workspace):
         fixture.write_text(
             'policy-prerequisites:\n'
             '\t@printf "%s\\n" $(B)/config '
-            '$(foreach package,$(NCURSES) $(BZIP2) $(ZLIB) $(PIXMAN) $(DAV1D) $(VPX),'
+            '$(foreach package,$(NCURSES) $(BZIP2) $(ZLIB) $(PIXMAN) $(DAV1D) $(VPX) $(OPUS),'
             '$(B)/$(package)/.extracted) $(MEDIA_CROSS) $(B)/$(FFMPEG)/.patched '
-            '$(DAV1D_OUTPUTS) $(VPX_OUTPUTS) $(JXL_OUTPUTS) $(ASS_OUTPUTS) $(ZIMG_OUTPUTS) '
+            '$(DAV1D_OUTPUTS) $(VPX_OUTPUTS) $(OPUS_OUTPUTS) $(JXL_OUTPUTS) $(ASS_OUTPUTS) $(ZIMG_OUTPUTS) '
             '$(BZIP2_OUTPUTS) $(XZ_OUTPUTS) $(LUNASVG_OUTPUTS) $(GNUTLS_OUTPUTS) '
             '$(FREETYPE_OUTPUTS) $(HARFBUZZ_OUTPUTS) $(FONTCONFIG_OUTPUTS) '
             '$(FRIBIDI_OUTPUTS) $(LIBXML2_OUTPUTS) $(T)/lib/libz.a\n')
