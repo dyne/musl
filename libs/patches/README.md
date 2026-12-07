@@ -64,6 +64,9 @@ use the installed prefix and include the transitive XCB and Xau dependencies.
 
 ## FreeJ SDK dependencies
 
+`cmake-policy-range.patch` corrects libsamplerate 0.2.2's CMake version range
+so CMake 4 uses the intended 3.18 policy level.
+
 The PipeWire native client patch, the frei0r shader exclusion, and the
 SpiderMonkey static stack patch come from dyne/FreeJ at
 `74d1f3d1a47ada26dc3940686e36414fb7ec58b2`, under `tests/`.

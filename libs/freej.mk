@@ -20,7 +20,8 @@ ARCHIVES += $(addsuffix .tar.bz2,$(SLANG) $(PIPEWIRE)) \
 	$(addsuffix .tar.xz,$(SAMPLERATE) $(OGG) $(VORBIS) $(THEORA) $(TIFF)) \
 	$(addsuffix .tar.gz,$(FFTW) $(LIBLO) $(SHOUT) $(SPEEX) $(WEBP) $(FREI0R))
 FREEJ_PATCHES := $(sort $(wildcard patches/$(PIPEWIRE)/*.patch patches/$(FREI0R)/*.patch))
-LIBRARY_PATCHES += $(FREEJ_PATCHES)
+SAMPLERATE_CMAKE_PATCH := patches/$(SAMPLERATE)/cmake-policy-range.patch
+LIBRARY_PATCHES += $(FREEJ_PATCHES) $(SAMPLERATE_CMAKE_PATCH)
 MEDIA_INPUTS += pipewire-client.conf
 
 SLANG_OUTPUTS := $(T)/lib/libslang.a $(T)/include/slang.h $(T)/lib/pkgconfig/slang.pc
@@ -94,7 +95,11 @@ $(FFTW_OUTPUTS) &: $(B)/$(FFTW)/.extracted
 	$(call build-freej-autotools,$(FFTW),--disable-doc)
 	install -Dm644 "$(B)/$(FFTW)/COPYING" "$(T)/share/licenses/fftw/COPYING"
 
-$(SAMPLERATE_OUTPUTS) &: $(B)/$(SAMPLERATE)/.extracted
+$(B)/$(SAMPLERATE)/.patched: $(B)/$(SAMPLERATE)/.extracted $(SAMPLERATE_CMAKE_PATCH)
+	patch --fuzz=0 -d "$(B)/$(SAMPLERATE)" -p1 < "$(SAMPLERATE_CMAKE_PATCH)"
+	touch "$@"
+
+$(SAMPLERATE_OUTPUTS) &: $(B)/$(SAMPLERATE)/.patched
 	$(CMAKE_CONFIGURE) -S "$(B)/$(SAMPLERATE)" -B "$(B)/$(SAMPLERATE)/build" $(FFMPEG_CMAKE_FLAGS) \
 		-DLIBSAMPLERATE_EXAMPLES=OFF -DLIBSAMPLERATE_INSTALL=ON
 	$(CACHE_ENV) cmake --build "$(B)/$(SAMPLERATE)/build" --parallel $(JOBS)
@@ -168,7 +173,7 @@ $(B)/$(FREI0R)/.patched: $(B)/$(FREI0R)/.extracted $(wildcard patches/$(FREI0R)/
 $(FREI0R_OUTPUTS) &: $(B)/$(FREI0R)/.patched
 	$(CMAKE_CONFIGURE) -S "$(B)/$(FREI0R)" -B "$(B)/$(FREI0R)/build" $(FFMPEG_CMAKE_FLAGS) \
 		-DFREI0R_BUILD_BUNDLE=ON '-DFREI0R_BUNDLE_PLUGINS=brightness;invert0r;onecol0r' \
-		-DWITHOUT_GAVL=ON -DWITHOUT_OPENCV=ON
+		-DWITHOUT_CAIRO=ON -DWITHOUT_GAVL=ON -DWITHOUT_OPENCV=ON
 	$(CACHE_ENV) cmake --build "$(B)/$(FREI0R)/build" --parallel $(JOBS) --target frei0r-bundle
 	install -Dm644 "$(B)/$(FREI0R)/build/libfrei0r-bundle-static.a" "$(T)/lib/libfrei0r-bundle-static.a"
 	install -Dm644 "$(B)/$(FREI0R)/include/frei0r.h" "$(T)/include/frei0r.h"

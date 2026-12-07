@@ -252,7 +252,7 @@ class LibraryBuilds(Workspace):
         recipe += '\n$(B)/$(READLINE)/.patched:\n\t@touch "$@"\n'
         recipe += '\n$(B)/$(SDL)/.fbdev-patched:\n\t@touch "$@"\n'
         recipe += '\n$(B)/$(LUNASVG)/.patched $(B)/$(FFMPEG)/.patched:\n\t@touch "$@"\n'
-        recipe += '\n$(B)/$(PIPEWIRE)/.patched $(B)/$(FREI0R)/.patched:\n\t@touch "$@"\n'
+        recipe += '\n$(B)/$(SAMPLERATE)/.patched $(B)/$(PIPEWIRE)/.patched $(B)/$(FREI0R)/.patched:\n\t@touch "$@"\n'
         recipe += '\n$(B)/$(MOZJS)/.patched:\n\t@touch "$@"\n'
         recipe += '\n$(LIBMAGIC_DIR)/host/magic/magic.mgc:\n\t@mkdir -p "$(dir $@)"\n\t@touch "$@"\n'
         for variable, name in [("BOOST", "boost"), ("SQLITE", "sqlite"), ("GMP", "gmp"),
