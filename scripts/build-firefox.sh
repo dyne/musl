@@ -38,7 +38,7 @@ if [[ -s $stage/downloads ]]; then
     aria2c --no-conf --dir="$cache" --input-file="$stage/downloads" --max-concurrent-downloads=8 \
         --auto-file-renaming=false --max-tries=4 --retry-wait=2 --summary-interval=0
 fi
-(cd "$cache" && sha256sum --check --quiet "$stage/SHA256SUMS")
+(cd "$cache" && sha256sum -c "$stage/SHA256SUMS")
 
 root=$stage/root
 mkdir -p "$root/etc/apk/keys" "$root"/{dev,proc,run,tmp,home/browser}
