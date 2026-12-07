@@ -19,8 +19,8 @@ use a running PipeWire service on the target system.
 
 `$SDK/lib/libfrei0r-bundle-static.a` provides Brightness, Invert0r and
 onecol0r. Set FreeJ's `FREEJ_FREI0R_BUNDLE` to the SDK target directory.
-The FreeJ PipeWire and frei0r patches are recorded in [the patch
-directory](../libs/patches/README.md).
+The FreeJ PipeWire and frei0r patches are recorded in the
+[SDK patch notes](https://github.com/dyne/musl/blob/master/libs/patches/README.md).
 
 ## SpiderMonkey and Firefox
 
