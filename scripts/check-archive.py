@@ -90,6 +90,20 @@ def check(arch, archive, profile="static-x11"):
                     ["ffmpeg/COPYING.LGPLv2.1", "ffmpeg/LICENSE.md", "dav1d/COPYING", "libvpx/LICENSE",
                      "libvpx/PATENTS", "opus/COPYING", "libjxl/LICENSE", "libjxl/PATENTS", "highway/LICENSE", "brotli/LICENSE",
                      "lcms2/LICENSE", "libass/COPYING", "zimg/COPYING", "bzip2/LICENSE", "xz/COPYING"])
+    required.update(target + "/lib/lib" + lib + ".a" for lib in
+                    ["slang", "fftw3", "samplerate", "lo", "ogg", "vorbis", "vorbisenc", "theora",
+                     "shout", "speex", "tiff", "webp", "webpdemux", "webpmux", "sharpyuv",
+                     "pipewire-0.3", "frei0r-bundle-static"])
+    required.update(target + "/lib/pkgconfig/" + package + ".pc" for package in
+                    ["slang", "fftw3", "samplerate", "liblo", "ogg", "vorbis", "vorbisenc", "theora",
+                     "shout", "speex", "libtiff-4", "libwebp", "libwebpdemux", "libwebpmux",
+                     "libsharpyuv", "libpipewire-0.3", "libspa-0.2"])
+    required.update(target + "/" + path for path in
+                    ["include/slang.h", "include/fftw3.h", "include/samplerate.h", "include/lo/lo.h",
+                     "include/ogg/ogg.h", "include/vorbis/vorbisenc.h", "include/theora/theora.h",
+                     "include/shout/shout.h", "include/tiffio.h", "include/webp/decode.h",
+                     "include/pipewire-0.3/pipewire/pipewire.h", "include/spa-0.2/spa/support/plugin.h",
+                     "include/frei0r.h", "include/frei0r/bundle.h", "share/pipewire/client.conf"])
     x11_config = target + "/lib/cmake/DyneX11/DyneX11Config.cmake"
     patterns = [target + "/lib/cmake/Boost-*/BoostConfig.cmake",
                 target + "/lib/cmake/boost_headers-*/boost_headers-config.cmake"]
@@ -104,13 +118,20 @@ def check(arch, archive, profile="static-x11"):
                         ("locale.alias", "locale.dir", "compose.dir", "en_US.UTF-8/Compose", "en_US.UTF-8/XLC_LOCALE"))
         patterns.extend(f"{target}/share/licenses/{name}-*/COPYING" for name in sorted(X11_SOURCE_PACKAGES))
         patterns.append(f"{target}/share/licenses/xorgproto-*/COPYING-x11proto")
+    if arch in {"x86_64-linux-musl", "aarch64-linux-musl"}:
+        required.update({target + "/bin/firefox", target + "/share/firefox/packages.lock",
+                         target + "/share/firefox/root/usr/lib/firefox/firefox"})
+    if arch == "x86_64-linux-musl":
+        required.update({target + "/lib/libmozjs-161.a", target + "/lib/pkgconfig/mozjs-161.pc",
+                         target + "/include/mozjs-161/jsapi.h", target + "/share/licenses/mozjs/LICENSE"})
     with tarfile.open(archive, "r:xz") as package:
         members = package.getmembers()
         for member in members:
             path = PurePosixPath(member.name)
             if not path.parts or path.is_absolute() or ".." in path.parts or path.parts[0] != "dyne":
                 raise ValueError("unexpected archive path: " + member.name)
-            if str(path).startswith((target + "/", compiler + "/" + arch + "/")):
+            if (str(path).startswith((target + "/", compiler + "/" + arch + "/"))
+                    and not str(path).startswith(target + "/share/firefox/root/")):
                 if any(fnmatch.fnmatch(path.name, pattern) for pattern in ["*.so", "*.so.*", "*.la"]):
                     raise ValueError("unexpected target shared library: " + member.name)
             if str(path) in {target + "/lib/librsvg-2.a", target + "/lib/libunwind.a"}:

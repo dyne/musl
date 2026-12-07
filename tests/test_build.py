@@ -161,7 +161,7 @@ class Downloads(Workspace):
         for directory, filename in [("gcc-musl", "Makefile"), ("libs", "GNUmakefile")]:
             (self.work / directory).mkdir()
             shutil.copy(ROOT / directory / filename, self.work / directory / filename)
-        for makefile in ["media.mk", "ffmpeg.mk", "x11.mk"]:
+        for makefile in ["media.mk", "ffmpeg.mk", "freej.mk", "x11.mk"]:
             shutil.copy(ROOT / "libs" / makefile, self.work / "libs")
         shutil.copytree(ROOT / "gcc-musl/hashes", self.work / "gcc-musl/hashes")
         shutil.copytree(ROOT / "scripts", self.work / "scripts")
@@ -204,13 +204,14 @@ class LibraryBuilds(Workspace):
         cache.mkdir(parents=True)
         recipe = (ROOT / "libs/GNUmakefile").read_text()
         shutil.copy(ROOT / "libs/GNUmakefile", self.work / "libs")
-        for makefile in ["media.mk", "ffmpeg.mk"]:
+        for makefile in ["media.mk", "ffmpeg.mk", "freej.mk"]:
             shutil.copy(ROOT / "libs" / makefile, self.work / "libs")
         shutil.copytree(ROOT / "libs/execinfo", self.work / "libs/execinfo")
         shutil.copytree(ROOT / "libs/patches", self.work / "libs/patches")
         shutil.copytree(ROOT / "libs/cmake", self.work / "libs/cmake")
         shutil.copytree(ROOT / "libs/sdl-fbdev", self.work / "libs/sdl-fbdev")
         shutil.copytree(ROOT / "libs/ffmpeg-lunasvg", self.work / "libs/ffmpeg-lunasvg")
+        shutil.copy(ROOT / "libs/pipewire-client.conf", self.work / "libs")
         query = self.work / "fixture.mk"
         query.write_text('fixture-inputs:\n\t@printf "%s\\n" "$(LIBSSL)" "$(CURL).tar.xz" "$(PACKAGES)" "$(ARCHIVES)"\n')
         archives = set()
@@ -219,7 +220,8 @@ class LibraryBuilds(Workspace):
                                  "fixture-inputs", "ARCH=" + arch, "SDL_PROFILE=headless",
                                  cwd=self.work)).stdout.splitlines()
             self.ssl_package, self.curl_archive, packages, archive_list = inputs
-            self.package_count = len(packages.split()) + 1  # execinfo
+            if arch == "x86_64-linux-musl":
+                self.package_count = len(packages.split()) + 1  # execinfo
             archives.update(archive_list.split())
         manifest = []
         for name in sorted(archives):
@@ -250,6 +252,8 @@ class LibraryBuilds(Workspace):
         recipe += '\n$(B)/$(READLINE)/.patched:\n\t@touch "$@"\n'
         recipe += '\n$(B)/$(SDL)/.fbdev-patched:\n\t@touch "$@"\n'
         recipe += '\n$(B)/$(LUNASVG)/.patched $(B)/$(FFMPEG)/.patched:\n\t@touch "$@"\n'
+        recipe += '\n$(B)/$(PIPEWIRE)/.patched $(B)/$(FREI0R)/.patched:\n\t@touch "$@"\n'
+        recipe += '\n$(B)/$(MOZJS)/.patched:\n\t@touch "$@"\n'
         recipe += '\n$(LIBMAGIC_DIR)/host/magic/magic.mgc:\n\t@mkdir -p "$(dir $@)"\n\t@touch "$@"\n'
         for variable, name in [("BOOST", "boost"), ("SQLITE", "sqlite"), ("GMP", "gmp"),
                                ("NETTLE", "nettle"), ("GNUTLS", "gnutls"), ("SODIUM", "sodium"),
@@ -263,7 +267,11 @@ class LibraryBuilds(Workspace):
                                ("LUNASVG", "lunasvg"), ("ALSA", "alsa"),
                                ("DAV1D", "dav1d"), ("VPX", "vpx"), ("OPUS", "opus"), ("HWY", "hwy"), ("BROTLI", "brotli"),
                                ("LCMS2", "lcms2"), ("JXL", "jxl"), ("ASS", "ass"), ("ZIMG", "zimg"),
-                               ("BZIP2", "bz2"), ("XZ", "xz"), ("FFMPEG", "ffmpeg")]:
+                               ("BZIP2", "bz2"), ("XZ", "xz"), ("FFMPEG", "ffmpeg"),
+                               ("SLANG", "slang"), ("FFTW", "fftw"), ("SAMPLERATE", "samplerate"),
+                               ("LIBLO", "lo"), ("OGG", "ogg"), ("VORBIS", "vorbis"), ("THEORA", "theora"),
+                               ("SHOUT", "shout"), ("SPEEX", "speex"), ("TIFF", "tiff"), ("WEBP", "webp"),
+                               ("PIPEWIRE", "pipewire"), ("FREI0R", "frei0r"), ("MOZJS", "mozjs")]:
             recipe += f'\n$({variable}_OUTPUTS) &:\n'
             recipe += f'\t@for output in $({variable}_OUTPUTS); do mkdir -p "$$(dirname "$$output")"; touch "$$output"; done\n'
             recipe += f'\t@echo {name} >> "$(T)/order"\n'
@@ -292,7 +300,9 @@ class LibraryBuilds(Workspace):
                                       "ffi", "pcre2", "glib", "uuid", "execinfo", "pixman", "png", "xml",
                                       "fontconfig", "fribidi", "cairo", "pango", "plutovg", "lunasvg", "alsa", "magic",
                                       "dav1d", "vpx", "opus", "hwy", "brotli", "lcms2", "jxl", "ass", "zimg",
-                                      "bz2", "xz", "ffmpeg"})
+                                      "bz2", "xz", "ffmpeg", "slang", "fftw", "samplerate", "lo",
+                                      "ogg", "vorbis", "theora", "shout", "speex", "tiff", "webp",
+                                      "pipewire", "frei0r", "mozjs"})
         self.assertLess(first.index("ssl"), first.index("ssh"))
         self.assertLess(first.index("ssh"), first.index("curl"))
         for dependency, dependent in [("gmp", "nettle"), ("nettle", "gnutls"),
@@ -304,7 +314,10 @@ class LibraryBuilds(Workspace):
                                       ("pixman", "cairo"), ("png", "cairo"), ("fontconfig", "cairo"),
                                       ("cairo", "pango"), ("fribidi", "pango"), ("plutovg", "lunasvg"),
                                       ("hwy", "jxl"), ("brotli", "jxl"), ("lcms2", "jxl"),
-                                      ("fontconfig", "ass")]:
+                                      ("fontconfig", "ass"), ("alsa", "sdl"),
+                                      ("tiff", "sdlimage"), ("webp", "sdlimage"),
+                                      ("ogg", "vorbis"), ("vorbis", "theora"),
+                                      ("theora", "shout"), ("speex", "shout")]:
             self.assertLess(first.index(dependency), first.index(dependent))
         for dependency in ["dav1d", "vpx", "opus", "jxl", "ass", "zimg", "bz2", "xz", "lunasvg", "gnutls"]:
             self.assertLess(first.index(dependency), first.index("ffmpeg"))
@@ -326,7 +339,11 @@ class LibraryBuilds(Workspace):
         before = len(self.order())
         (self.target / "lib/libcrypto.a").unlink()
         self.make("libs")
-        self.assertEqual(self.order()[before:], ["ssl", "ssh", "curl"])
+        rebuilt = self.order()[before:]
+        self.assertCountEqual(rebuilt, ["ssl", "ssh", "curl", "shout"])
+        self.assertLess(rebuilt.index("ssl"), rebuilt.index("ssh"))
+        self.assertLess(rebuilt.index("ssh"), rebuilt.index("curl"))
+        self.assertLess(rebuilt.index("ssl"), rebuilt.index("shout"))
 
     def test_flags_rebuild_and_target_build_directories_are_isolated(self):
         self.make("libs")

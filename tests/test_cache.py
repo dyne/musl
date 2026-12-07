@@ -211,7 +211,7 @@ class WorkflowCache(Workspace):
         self.assertEqual(save["with"]["key"], "${{ steps.archives.outputs.cache-primary-key }}")
 
         shutil.copytree(ROOT / "gcc-musl/hashes", self.work / "gcc-musl/hashes")
-        for name in ("gcc-musl/Makefile", "libs/GNUmakefile", "libs/media.mk", "libs/ffmpeg.mk",
+        for name in ("gcc-musl/Makefile", "libs/GNUmakefile", "libs/media.mk", "libs/ffmpeg.mk", "libs/freej.mk",
                      "libs/x11.mk", "scripts/source-manifest.py", "sources.urls", "sources.sha256"):
             (self.work / name).parent.mkdir(parents=True, exist_ok=True)
             shutil.copyfile(ROOT / name, self.work / name)

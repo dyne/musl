@@ -1,12 +1,11 @@
 # SDL3 graphics, images and fonts
 
-The SDK includes static SDL **3.4.18**, SDL_image **3.4.8**, SDL_ttf **3.2.2**,
+The SDK includes static SDL **3.4.20**, SDL_image **3.4.8**, SDL_ttf **3.2.2**,
 FreeType **2.15.0** and HarfBuzz **15.0.0**, for all four target architectures.
 The standard SDK supports X11 windows and input, offscreen rendering, and
-direct Linux framebuffer output. SDL uses software rendering and omits
-Wayland, OpenGL, Vulkan, and hardware audio.
-Dummy/offscreen video and dummy/disk audio drivers are included. SDL_mixer and
-SDL_net are not included.
+direct Linux framebuffer output. SDL uses software rendering and includes
+ALSA for audio, alongside the dummy and disk audio drivers. ALSA playback
+uses the host's ALSA configuration and sound devices.
 
 [Dear ImGui 1.93.0](imgui.md) is also available for headless widgets on SDL3's
 software renderer. Its built-in font rasterizer is independent of SDL_ttf.
@@ -18,7 +17,8 @@ software renderer. Its built-in font rasterizer is independent of SDL_ttf.
 - SDL_image uses the release's built-in codecs, including stb and NanoSVG.
   PNG and JPEG loading/saving work without separate libpng/libjpeg packages.
   BMP, GIF, QOI, PNM, PCX, TGA, simple SVG and other built-in formats are also
-  enabled. AVIF, JPEG XL, TIFF, WebP and libpng/APNG support are disabled.
+  enabled. TIFF and WebP use the SDK's static libtiff and libwebp. The TIFF
+  build supports standard TIFF compression and Deflate.
 - SDL_ttf uses FreeType for TrueType/OpenType rasterization and HarfBuzz for
   complex-script shaping. Applications supply font files and choose their text
   direction/language and layout. No font collection is bundled. SVG/color emoji
@@ -138,7 +138,7 @@ with `bash scripts/smoke-sdl-x11.sh <target-tuple> <path-to-dyne>`.
 
 Preserve the installed license notices for SDL, SDL_image's bundled codecs,
 SDL_ttf, FreeType and HarfBuzz when packaging. The upstream sources and current
-release notes are [SDL](https://github.com/libsdl-org/SDL/releases/tag/release-3.4.18),
+release notes are [SDL](https://github.com/libsdl-org/SDL/releases/tag/release-3.4.20),
 [SDL_image](https://github.com/libsdl-org/SDL_image/releases/tag/release-3.4.8),
 [SDL_ttf](https://github.com/libsdl-org/SDL_ttf/releases/tag/release-3.2.2),
 [FreeType](https://freetype.org/) and

@@ -21,12 +21,12 @@ trap 'rm -rf "$work_tmp"' EXIT
 
 rm -f "$compiler/bin/"*-lto-dump "$target/lib/"*.py
 rm -rf "$compiler/share/man" "$compiler/share/info"
-find "$compiler/$arch" "$target" \
-    \( -name '*.so' -o -name '*.so.*' -o -name '*.la' \) -delete
+find "$compiler/$arch" "$target" -path "$target/share/firefox/root" -prune -o \
+    \( -name '*.so' -o -name '*.so.*' -o -name '*.la' \) -exec rm -f -- {} +
 
 strip_tree() {
     local tree=$1 kind=$2 path description stripper relative first
-    find "$tree" -type f -print0 > "$work_tmp/files"
+    find "$tree" -path "$target/share/firefox/root" -prune -o -type f -print0 > "$work_tmp/files"
     while IFS= read -r -d '' path; do
         description=$(file -b -- "$path")
         case "$description" in

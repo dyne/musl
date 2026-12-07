@@ -70,7 +70,7 @@ GMP ?= gmp-6.3.0
 NETTLE ?= nettle-3.10.2
 GNUTLS ?= gnutls-3.8.13
 SODIUM ?= libsodium-1.0.22
-SDL ?= SDL3-3.4.18
+SDL ?= SDL3-3.4.20
 SDLIMAGE ?= SDL3_image-3.4.8
 SDLTTF ?= SDL3_ttf-3.2.2
 FREETYPE ?= freetype-2.15.0
@@ -160,6 +160,7 @@ CMAKE_FLAGS = -G Ninja -DARCH=$(ARCH) -DROOT="$(R)" -DTARGET_PREFIX="$(T)" \
 
 include media.mk
 include ffmpeg.mk
+include freej.mk
 ifeq ($(SDL_PROFILE),static-x11)
 include x11.mk
 endif
@@ -179,7 +180,7 @@ build: $(OUTPUTS)
 $(B)/config: FORCE
 	@mkdir -p "$(B)"
 	@set -e; { $(foreach key,ARCH T TOOLCHAIN CC CXX AR RANLIB TARGET_CPU_FLAGS TARGET_OPT_FLAGS CFLAGS CXXFLAGS LDFLAGS BUILD_CC BUILD_CFLAGS UPSTREAM_CFLAGS UPSTREAM_CXXFLAGS MESON_OPTIMIZATION GMP_CPU_CONFIG FFMPEG_OPTFLAGS DAV1D_OPTFLAGS AARCH64_JXL_OPT_FLAGS JXL_CFLAGS JXL_CXXFLAGS PACKAGES ARCHIVES CCACHE_LAUNCHER SDL_PROFILE,printf '%s\n' '$(key)=$($(key))';) \
-		sha256sum GNUmakefile media.mk ffmpeg.mk $(X11_RECIPE_INPUTS) "$(R)/settings.cmake" "$(CHECKSUMS)" "$(TOOLCHAIN)/bin/$(ARCH)-gcc"; \
+		sha256sum GNUmakefile media.mk ffmpeg.mk freej.mk $(X11_RECIPE_INPUTS) "$(R)/settings.cmake" "$(CHECKSUMS)" "$(TOOLCHAIN)/bin/$(ARCH)-gcc"; \
 		$(foreach input,$(LIBRARY_PATCHES) $(SDL_FBDEV_SOURCE) $(PACKAGE_CMAKE) $(MEDIA_INPUTS),sha256sum "$(input)";) \
 		if test "$(TOOLCHAIN)" = "$(R)/dyne/gcc-musl" && test -f "$(R)/build/toolchain/$(ARCH)/config"; then \
 			sha256sum "$(R)/build/toolchain/$(ARCH)/config"; \
@@ -197,7 +198,7 @@ $(B)/$(1)/.extracted: $(SOURCE_CACHE)/$(2) $(B)/config | fetch
 	tar -xf "$$<" -C "$(B)/$(1)" --strip-components=1
 	touch "$$@"
 endef
-$(foreach archive,$(ARCHIVES),$(eval $(call extract,$(firstword $(subst .tar., ,$(archive))),$(archive))))
+$(foreach archive,$(filter-out $(MOZJS).tar.xz,$(ARCHIVES)),$(eval $(call extract,$(firstword $(subst .tar., ,$(archive))),$(archive))))
 
 # These explicit file targets allow direct builds after fetching sources.
 $(addprefix $(SOURCE_CACHE)/,$(ARCHIVES)):
@@ -484,14 +485,14 @@ $(B)/$(SDL)/.fbdev-patched: $(B)/$(SDL)/.extracted
 	touch "$@"
 
 # Keep offscreen and direct framebuffer rendering in both profiles.
-$(SDL_OUTPUTS) &: $(B)/$(SDL)/.fbdev-patched $(SDL_X11_INPUTS)
+$(SDL_OUTPUTS) &: $(B)/$(SDL)/.fbdev-patched $(SDL_X11_INPUTS) $(ALSA_OUTPUTS)
 	$(CMAKE_CONFIGURE) -S "$(B)/$(SDL)" -B "$(B)/$(SDL)/build" $(CMAKE_FLAGS) \
 		-DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_LIBDIR=lib -DCMAKE_POSITION_INDEPENDENT_CODE=ON \
 		-DSDL_SHARED=OFF -DSDL_STATIC=ON -DSDL_RELOCATABLE=ON -DSDL_DEPS_SHARED=OFF \
 		-DSDL_TESTS=OFF -DSDL_TEST_LIBRARY=OFF -DSDL_EXAMPLES=OFF -DSDL_INSTALL_CPACK=OFF \
 		-DSDL_UNIX_CONSOLE_BUILD=ON $(SDL_X11_FLAGS) -DSDL_WAYLAND=OFF -DSDL_KMSDRM=OFF -DSDL_OPENGL=OFF -DSDL_OPENGLES=OFF \
 		-DSDL_VULKAN=OFF -DSDL_GPU=OFF -DSDL_OFFSCREEN=ON -DSDL_DUMMYVIDEO=ON \
-		-DSDL_ALSA=OFF -DSDL_JACK=OFF -DSDL_PIPEWIRE=OFF -DSDL_PULSEAUDIO=OFF -DSDL_SNDIO=OFF -DSDL_OSS=OFF \
+		-DSDL_ALSA=ON -DSDL_ALSA_SHARED=OFF -DSDL_JACK=OFF -DSDL_PIPEWIRE=OFF -DSDL_PULSEAUDIO=OFF -DSDL_SNDIO=OFF -DSDL_OSS=OFF \
 		-DSDL_DBUS=OFF -DSDL_IBUS=OFF -DSDL_LIBUDEV=OFF -DSDL_LIBURING=OFF -DSDL_HIDAPI=OFF \
 		-DSDL_CAMERA=OFF -DSDL_DIALOG=OFF -DSDL_LOADSO=OFF -DSDL_RPI=OFF -DSDL_ROCKCHIP=OFF -DSDL_VIVANTE=OFF
 	$(CACHE_ENV) cmake --build "$(B)/$(SDL)/build" --parallel $(JOBS)
@@ -500,12 +501,12 @@ $(SDL_OUTPUTS) &: $(B)/$(SDL)/.fbdev-patched $(SDL_X11_INPUTS)
 	mkdir -p "$(T)/share/licenses/SDL3"
 	cp "$(B)/$(SDL)/LICENSE.txt" "$(T)/share/licenses/SDL3/"
 
-$(SDLIMAGE_OUTPUTS) &: $(B)/$(SDLIMAGE)/.extracted $(SDL_OUTPUTS)
+$(SDLIMAGE_OUTPUTS) &: $(B)/$(SDLIMAGE)/.extracted $(SDL_OUTPUTS) $(TIFF_OUTPUTS) $(WEBP_OUTPUTS)
 	$(CMAKE_CONFIGURE) -S "$(B)/$(SDLIMAGE)" -B "$(B)/$(SDLIMAGE)/build" $(CMAKE_FLAGS) \
 		-DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_LIBDIR=lib -DCMAKE_POSITION_INDEPENDENT_CODE=ON -DBUILD_SHARED_LIBS=OFF \
 		-DSDLIMAGE_VENDORED=OFF -DSDLIMAGE_DEPS_SHARED=OFF -DSDLIMAGE_RELOCATABLE=ON \
 		-DSDLIMAGE_BACKEND_STB=ON -DSDLIMAGE_PNG_LIBPNG=OFF -DSDLIMAGE_AVIF=OFF \
-		-DSDLIMAGE_JXL=OFF -DSDLIMAGE_TIF=OFF -DSDLIMAGE_WEBP=OFF \
+		-DSDLIMAGE_JXL=OFF -DSDLIMAGE_TIF=ON -DSDLIMAGE_WEBP=ON \
 		-DSDLIMAGE_SAMPLES=OFF -DSDLIMAGE_TESTS=OFF -DSDLIMAGE_INSTALL_CPACK=OFF
 	$(CACHE_ENV) cmake --build "$(B)/$(SDLIMAGE)/build" --parallel $(JOBS)
 	$(CACHE_ENV) cmake --install "$(B)/$(SDLIMAGE)/build"

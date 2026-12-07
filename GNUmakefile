@@ -11,14 +11,14 @@ ALPINE_BRANCH ?= v3.24
 JOBS ?= $(shell nproc)
 export ARCH
 
-.PHONY: all chroot gcc libs prepare smoke test clean
+.PHONY: all chroot gcc libs firefox prepare smoke test clean
 all: prepare
 
 chroot: /alpine/enter-chroot
 /alpine/enter-chroot:
 	./alpine-chroot-install -a x86_64 -b $(ALPINE_BRANCH) -d /alpine \
 		-k 'ARCH CI QEMU_EMULATOR TRAVIS_.* CCACHE_.*' \
-		-p 'bash make cmake meson gcc build-base musl-dev aria2 git patch gawk ccache perl rsync tar xz bzip2 samurai m4 pkgconf coreutils-fmt file binutils python3 gperf autoconf automake libtool nasm'
+		-p 'bash make cmake meson gcc build-base musl-dev aria2 git patch gawk ccache perl rsync tar xz bzip2 samurai m4 pkgconf coreutils-fmt file binutils python3 gperf autoconf automake libtool nasm $(if $(filter x86_64-linux-musl,$(ARCH)),cargo cbindgen clang22 llvm22)'
 
 # Always enter sub-builds; their own state decides what needs rebuilding.
 gcc:
@@ -31,8 +31,15 @@ gcc:
 libs: gcc
 	$(MAKE) -C libs ARCH=$(ARCH) PREFIX=$(CURDIR)/dyne/$(ARCH) JOBS=$(JOBS)
 
+FIREFOX ?= $(if $(filter x86_64-linux-musl aarch64-linux-musl,$(ARCH)),1,0)
+firefox:
+	bash scripts/build-firefox.sh $(ARCH) "$(CURDIR)/dyne/$(ARCH)" "$(CURDIR)/.cache/firefox"
+
 prepare: libs
 	bash prepare.sh $(ARCH)
+ifeq ($(FIREFOX),1)
+	$(MAKE) firefox ARCH=$(ARCH)
+endif
 
 smoke:
 	bash scripts/smoke.sh $(ARCH)
