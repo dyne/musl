@@ -19,6 +19,7 @@ mkdir -p "$target/share" "$target/bin" "$cache"
 
 if [[ -f $browser/root/usr/lib/firefox/firefox && -f $browser/packages.lock ]] &&
     cmp -s "$lock" "$browser/packages.lock"; then
+    chmod -R a+rX -- "$browser"
     install -m755 "$input/firefox" "$target/bin/firefox"
     exit 0
 fi
@@ -70,6 +71,8 @@ for path in root.rglob("*"):
 PY
 install -m644 "$lock" "$stage/packages.lock"
 rm -f -- "$stage/SHA256SUMS" "$stage/downloads"
+# The host runner archives files created by root inside the build chroot.
+chmod -R a+rX -- "$stage"
 rm -rf -- "$browser"
 mv -- "$stage" "$browser"
 install -m755 "$input/firefox" "$target/bin/firefox"
