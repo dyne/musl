@@ -1,0 +1,26 @@
+--- a/build/moz.configure/rust.configure
++++ b/build/moz.configure/rust.configure
+@@ -1356,7 +1356,22 @@
+     return cargo_wrapper
+ 
+ 
+-set_config("MOZ_CARGO_LINKER", cargo_wrapper("cargo-linker"))
++@depends(
++    build_project,
++    rust_target_triple,
++    rust_host_triple,
++    cargo_wrapper("cargo-linker"),
++    cargo_wrapper("cargo-host-linker"),
++)
++def cargo_target_linker(project, target, host, target_linker, host_linker):
++    # The static engine is a Rust archive. Cargo's build scripts and proc
++    # macros still need the host compiler and its shared runtime on Alpine.
++    if project == "js" and target == host == "x86_64-alpine-linux-musl":
++        return host_linker
++    return target_linker
++
++
++set_config("MOZ_CARGO_LINKER", cargo_target_linker)
+ set_config("MOZ_CARGO_HOST_LINKER", cargo_wrapper("cargo-host-linker"))
+ set_config("MOZ_CARGO_CLIPPY_WRAPPER", cargo_wrapper("cargo-clippy-wrapper"))
+ 

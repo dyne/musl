@@ -7,6 +7,13 @@ toolchain=${3:?Missing toolchain}
 jobs=${4:?Missing job count}
 target=x86_64-linux-musl
 compiler=$toolchain/bin/$target-
+host=$(cc -dumpmachine)
+moz_target=$target
+if [[ $host == x86_64-alpine-linux-musl ]]; then
+    # Alpine ships LLVM tools off PATH and Rust's standard library under its own vendor tuple.
+    export PATH="/usr/lib/llvm22/bin:$PATH"
+    moz_target=$host
+fi
 obj=$source_dir/obj
 major=161
 
@@ -16,13 +23,13 @@ for tool in gcc g++; do
     printf '#!/bin/sh\nexec "%s" -static "$@"\n' "$compiler$tool" > "tool-wrappers/$tool"
     chmod +x "tool-wrappers/$tool"
 done
-unset CFLAGS CXXFLAGS CPPFLAGS MOZCONFIG
+unset CFLAGS CXXFLAGS CPPFLAGS MOZCONFIG MACH_USE_SYSTEM_PYTHON
 export CC="$obj/tool-wrappers/gcc" CXX="$obj/tool-wrappers/g++"
 export HOST_CC=cc HOST_CXX=c++
 export AR=${compiler}ar RANLIB=${compiler}ranlib LDFLAGS=-static LC_ALL=C
 export MOZBUILD_STATE_PATH="$obj/mozbuild" CARGO_HOME="$obj/cargo-home"
-export CARGO_NET_OFFLINE=true
-configure=(--host="$(cc -dumpmachine)" --target="$target" --disable-bootstrap --disable-tests
+export CARGO_NET_OFFLINE=true MACH_BUILD_PYTHON_NATIVE_PACKAGE_SOURCE=none
+configure=(--host="$host" --target="$moz_target" --disable-bootstrap --disable-tests
            --disable-jemalloc --disable-debug-symbols --disable-shared-js)
 if cache=$(command -v ccache); then
     configure+=("--with-ccache=$cache")
