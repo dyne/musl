@@ -52,7 +52,7 @@ Its detached signature verified against the key linked by the upstream
 maintainer at https://tiswww.case.edu/php/chet/gpgkey.asc, fingerprint
 `7C0135FB088AAF6C66C650B9BB5869F064EA74AB` (no independent trust certification).
 
-## SDL 3.4.18
+## SDL 3.4.20
 
 `fbdev.patch` registers the SDK's Linux framebuffer backend from
 `libs/sdl-fbdev/SDL_fbdevvideo.c` in both profiles. Recheck SDL's internal
@@ -61,3 +61,16 @@ video callbacks and the framebuffer smoke test when updating SDL.
 `static-x11.patch` makes SDL export the SDK's `DyneX11::` targets for static
 X11 linkage. The standard build applies it before configuring SDL. The targets
 use the installed prefix and include the transitive XCB and Xau dependencies.
+
+## FreeJ SDK dependencies
+
+The PipeWire native client patch, the frei0r shader exclusion, and the
+SpiderMonkey static stack patch come from dyne/FreeJ at
+`74d1f3d1a47ada26dc3940686e36414fb7ec58b2`, under `tests/`.
+The PipeWire SDK patch installs the static archive and records its
+private linker dependencies. Its SDK client configuration selects the
+embedded native protocol and client-node modules.
+
+The SpiderMonkey configure patch allows static libstdc++ linkage for the
+standalone engine. Packaging combines its engine, Rust and runtime
+support objects and leaves environment access to musl.

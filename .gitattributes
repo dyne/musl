@@ -1,5 +1,8 @@
 # Unified diffs preserve upstream whitespace, including blank context lines.
 gcc-musl/patches/**/*.diff -whitespace
 libs/patches/SDL3-*/*.patch -whitespace
+libs/patches/firefox-*/*.patch -whitespace
+libs/patches/frei0r-*/*.patch -whitespace
+libs/patches/pipewire-*/*.patch -whitespace
 # Keep the official Readline patches byte-for-byte, including context whitespace.
 libs/patches/readline-8.3/*.patch -whitespace

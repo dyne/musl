@@ -1,0 +1,16 @@
+--- a/build/moz.configure/flags.configure
++++ b/build/moz.configure/flags.configure
+@@ -74,9 +74,10 @@
+             )
+ 
+ 
+-@depends(when=link_libstdcxx_statically)
+-def check_libstdcxx_linkage():
+-    die("Firefox does not support linking statically with libstdc++")
++@depends(build_project, when=link_libstdcxx_statically)
++def check_libstdcxx_linkage(project):
++    if project != "js":
++        die("Firefox does not support linking statically with libstdc++")
+ 
+ 
+ check_and_add_flag(

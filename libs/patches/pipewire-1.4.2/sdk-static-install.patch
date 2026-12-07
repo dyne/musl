@@ -1,0 +1,19 @@
+--- a/src/pipewire/meson.build
++++ b/src/pipewire/meson.build
+@@ -105,7 +105,7 @@
+   soversion : soversion,
+   c_args : libpipewire_c_args,
+   include_directories : [pipewire_inc, configinc, includes_inc],
+-  install : true,
++  install : false,
+   dependencies : [spa_dep, dl_lib, mathlib, pthread_lib, libintl_dep, atomic_dep, ],
+ )
+ 
+@@ -120,6 +120,7 @@
+ 
+ pkgconfig.generate(libpipewire,
+   filebase : 'lib@0@'.format(pipewire_name),
++  libraries_private : [dl_lib, mathlib, pthread_lib, libintl_dep, atomic_dep],
+   requires : ['lib@0@'.format(spa_name)],
+   name : 'libpipewire',
+   subdirs : pipewire_name,

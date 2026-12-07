@@ -153,7 +153,7 @@ multi_index/test closure; compiled Boost libraries are absent.
 Avena's C++17/thread/atomic and OpenSSL-compatible TLS dependencies are already
 bundled; see `docs/avena.md`. Its tests need host OpenSSL (set
 AVENA_OPENSSL_EXECUTABLE explicitly), not the target LibreSSL CLI.
-SDL 3.4.18, SDL_image 3.4.8, SDL_ttf 3.2.2, FreeType 2.15.0 and HarfBuzz 15.0.0
+SDL 3.4.20, SDL_image 3.4.8, SDL_ttf 3.2.2, FreeType 2.15.0 and HarfBuzz 15.0.0
 provide the SDK's software-rendering features in `docs/sdl3.md`. The standard
 archive supports offscreen rendering, explicit `SDL_VIDEO_DRIVER=fbdev` for
 `/dev/fb0`, and X11 windows and input through bundled static X.Org libraries.
