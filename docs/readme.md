@@ -148,9 +148,8 @@ SDL_ttf **3.2.2**, FreeType **2.15.0** and HarfBuzz **15.0.0** in the standard
 archive. SDL supports X11 windows and input, offscreen software rendering,
 and direct output to `/dev/fb0`. It includes ALSA playback and TIFF and
 WebP image decoding.
-[FreeJ's SDK dependencies and Firefox](freej.md) cover the bundled audio
-and streaming libraries, built-in PipeWire modules, frei0r, SpiderMonkey,
-and Firefox.
+[FreeJ’s SDK dependencies](freej.md) cover the bundled audio and streaming
+libraries, built-in PipeWire modules, and frei0r.
 [Dear ImGui 1.93.0](imgui.md) adds widgets and font-atlas rendering through
 SDL3's software renderer, with no additional external libraries.
 

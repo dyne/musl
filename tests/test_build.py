@@ -253,7 +253,6 @@ class LibraryBuilds(Workspace):
         recipe += '\n$(B)/$(SDL)/.fbdev-patched $(B)/$(SDLIMAGE)/.patched:\n\t@touch "$@"\n'
         recipe += '\n$(B)/$(LUNASVG)/.patched $(B)/$(FFMPEG)/.patched:\n\t@touch "$@"\n'
         recipe += '\n$(B)/$(SAMPLERATE)/.patched $(B)/$(PIPEWIRE)/.patched $(B)/$(FREI0R)/.patched:\n\t@touch "$@"\n'
-        recipe += '\n$(B)/$(MOZJS)/.patched:\n\t@touch "$@"\n'
         recipe += '\n$(LIBMAGIC_DIR)/host/magic/magic.mgc:\n\t@mkdir -p "$(dir $@)"\n\t@touch "$@"\n'
         for variable, name in [("BOOST", "boost"), ("SQLITE", "sqlite"), ("GMP", "gmp"),
                                ("NETTLE", "nettle"), ("GNUTLS", "gnutls"), ("SODIUM", "sodium"),
@@ -271,7 +270,7 @@ class LibraryBuilds(Workspace):
                                ("SLANG", "slang"), ("FFTW", "fftw"), ("SAMPLERATE", "samplerate"),
                                ("LIBLO", "lo"), ("OGG", "ogg"), ("VORBIS", "vorbis"), ("THEORA", "theora"),
                                ("SHOUT", "shout"), ("SPEEX", "speex"), ("TIFF", "tiff"), ("WEBP", "webp"),
-                               ("PIPEWIRE", "pipewire"), ("FREI0R", "frei0r"), ("MOZJS", "mozjs")]:
+                               ("PIPEWIRE", "pipewire"), ("FREI0R", "frei0r")]:
             recipe += f'\n$({variable}_OUTPUTS) &:\n'
             recipe += f'\t@for output in $({variable}_OUTPUTS); do mkdir -p "$$(dirname "$$output")"; touch "$$output"; done\n'
             recipe += f'\t@echo {name} >> "$(T)/order"\n'
@@ -302,7 +301,7 @@ class LibraryBuilds(Workspace):
                                       "dav1d", "vpx", "opus", "hwy", "brotli", "lcms2", "jxl", "ass", "zimg",
                                       "bz2", "xz", "ffmpeg", "slang", "fftw", "samplerate", "lo",
                                       "ogg", "vorbis", "theora", "shout", "speex", "tiff", "webp",
-                                      "pipewire", "frei0r", "mozjs"})
+                                      "pipewire", "frei0r"})
         self.assertLess(first.index("ssl"), first.index("ssh"))
         self.assertLess(first.index("ssh"), first.index("curl"))
         for dependency, dependent in [("gmp", "nettle"), ("nettle", "gnutls"),
@@ -810,14 +809,22 @@ class Release(Workspace):
         spec = importlib.util.spec_from_file_location("check_archive", ROOT / "scripts/check-archive.py")
         checker = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(checker)
-        for name in ["dyne/README.txt", "../escape", "dyne/arm-linux-musleabihf/lib/libbad.so.1"]:
+        prefix = "dyne/x86_64-linux-musl/"
+        cases = {
+            "dyne/README.txt": "missing package files",
+            "../escape": "unexpected archive path",
+            prefix + "lib/libbad.so.1": "unexpected target shared library",
+            prefix + "share/firefox/root/usr/lib/firefox/firefox": "obsolete SDK package",
+            prefix + "lib/libmozjs-161.a": "obsolete SDK package",
+        }
+        for name, message in cases.items():
             archive = self.work / "bad.tar.xz"
             with tarfile.open(archive, "w:xz") as output:
                 entry = tarfile.TarInfo(name)
                 entry.size = 1
                 output.addfile(entry, io.BytesIO(b"x"))
-            with self.assertRaises(ValueError):
-                checker.check("arm-linux-musleabihf", archive)
+            with self.assertRaisesRegex(ValueError, message):
+                checker.check("x86_64-linux-musl", archive)
 
     def test_manifest_has_one_archive_per_target_and_reruns_cleanly(self):
         for suffix in ["x86_64", "arm_hf", "arm_64", "riscv_64"]:

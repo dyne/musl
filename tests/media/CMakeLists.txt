@@ -59,11 +59,3 @@ set_tests_properties(freej-sdk PROPERTIES
 add_test(NAME ffmpeg-api COMMAND ffmpeg-api)
 add_test(NAME ffmpeg-cli COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/ffmpeg-cli.py"
   "${TARGET_PREFIX}/bin/ffmpeg" "${TARGET_PREFIX}/bin/ffprobe")
-if(ARCH STREQUAL "x86_64-linux-musl")
-  pkg_check_modules(MOZJS REQUIRED IMPORTED_TARGET mozjs-161)
-  add_executable(mozjs mozjs.cpp)
-  target_compile_features(mozjs PRIVATE cxx_std_20)
-  set_property(TARGET mozjs PROPERTY POSITION_INDEPENDENT_CODE OFF)
-  target_link_libraries(mozjs PRIVATE PkgConfig::MOZJS)
-  add_test(NAME mozjs COMMAND mozjs)
-endif()

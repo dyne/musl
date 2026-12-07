@@ -70,15 +70,9 @@ targets carry TIFF's zlib and WebP's SharpYUV dependencies.
 `cmake-policy-range.patch` corrects libsamplerate 0.2.2's CMake version range
 so CMake 4 uses the intended 3.18 policy level.
 
-The PipeWire native client patch, the frei0r shader exclusion, and the
-SpiderMonkey static stack patch come from dyne/FreeJ at
+The PipeWire native client patch and the frei0r shader exclusion come from
+dyne/FreeJ at
 `74d1f3d1a47ada26dc3940686e36414fb7ec58b2`, under `tests/`.
 The PipeWire SDK patch installs the static archive and records its
 private linker dependencies. Its SDK client configuration selects the
 embedded native protocol and client-node modules.
-
-The SpiderMonkey configure patch allows static libstdc++ linkage for the
-standalone engine. Packaging combines its engine, Rust and runtime
-support objects and leaves environment access to musl.
-`alpine-standalone-cargo-linker.patch` lets Cargo's Alpine host tools use the
-host linker when the standalone target and host share the same Rust tuple.

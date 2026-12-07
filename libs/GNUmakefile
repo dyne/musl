@@ -199,7 +199,7 @@ $(B)/$(1)/.extracted: $(SOURCE_CACHE)/$(2) $(B)/config | fetch
 	tar -xf "$$<" -C "$(B)/$(1)" --strip-components=1
 	touch "$$@"
 endef
-$(foreach archive,$(filter-out $(MOZJS).tar.xz,$(ARCHIVES)),$(eval $(call extract,$(firstword $(subst .tar., ,$(archive))),$(archive))))
+$(foreach archive,$(ARCHIVES),$(eval $(call extract,$(firstword $(subst .tar., ,$(archive))),$(archive))))
 
 # These explicit file targets allow direct builds after fetching sources.
 $(addprefix $(SOURCE_CACHE)/,$(ARCHIVES)):

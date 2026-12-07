@@ -118,23 +118,26 @@ def check(arch, archive, profile="static-x11"):
                         ("locale.alias", "locale.dir", "compose.dir", "en_US.UTF-8/Compose", "en_US.UTF-8/XLC_LOCALE"))
         patterns.extend(f"{target}/share/licenses/{name}-*/COPYING" for name in sorted(X11_SOURCE_PACKAGES))
         patterns.append(f"{target}/share/licenses/xorgproto-*/COPYING-x11proto")
-    if arch in {"x86_64-linux-musl", "aarch64-linux-musl"}:
-        required.update({target + "/bin/firefox", target + "/share/firefox/packages.lock",
-                         target + "/share/firefox/root/usr/lib/firefox/firefox"})
-    if arch == "x86_64-linux-musl":
-        required.update({target + "/lib/libmozjs-161.a", target + "/lib/pkgconfig/mozjs-161.pc",
-                         target + "/include/mozjs-161/jsapi.h", target + "/share/licenses/mozjs/LICENSE"})
+    removed_packages = {target + name for name in (
+        "/bin/firefox", "/share/firefox", "/share/licenses/mozjs",
+    )}
+    removed_package_prefixes = tuple(target + name for name in (
+        "/share/firefox/", "/lib/libmozjs-", "/lib/pkgconfig/mozjs-", "/include/mozjs-",
+        "/share/licenses/mozjs/", "/share/mozjs-",
+    ))
     with tarfile.open(archive, "r:xz") as package:
         members = package.getmembers()
         for member in members:
             path = PurePosixPath(member.name)
             if not path.parts or path.is_absolute() or ".." in path.parts or path.parts[0] != "dyne":
                 raise ValueError("unexpected archive path: " + member.name)
-            if (str(path).startswith((target + "/", compiler + "/" + arch + "/"))
-                    and not str(path).startswith(target + "/share/firefox/root/")):
+            path_text = str(path)
+            if path_text in removed_packages or path_text.startswith(removed_package_prefixes):
+                raise ValueError("obsolete SDK package: " + member.name)
+            if path_text.startswith((target + "/", compiler + "/" + arch + "/")):
                 if any(fnmatch.fnmatch(path.name, pattern) for pattern in ["*.so", "*.so.*", "*.la"]):
                     raise ValueError("unexpected target shared library: " + member.name)
-            if str(path) in {target + "/lib/librsvg-2.a", target + "/lib/libunwind.a"}:
+            if path_text in {target + "/lib/librsvg-2.a", target + "/lib/libunwind.a"}:
                 raise ValueError("obsolete SDK library: " + member.name)
         missing = required - {str(PurePosixPath(m.name)) for m in members if m.isfile() or m.issym() or m.islnk()}
         if missing:
