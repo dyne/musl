@@ -87,7 +87,8 @@ HARFBUZZ_PATCHES := $(sort $(wildcard patches/$(HARFBUZZ)/*.patch))
 READLINE_PATCHES := $(sort $(wildcard patches/$(READLINE)/*.patch))
 SDL_FBDEV_PATCH := patches/$(SDL)/fbdev.patch
 SDL_FBDEV_SOURCE := sdl-fbdev/SDL_fbdevvideo.c
-LIBRARY_PATCHES := $(ZMQ_PATCHES) $(HARFBUZZ_PATCHES) $(READLINE_PATCHES) $(SDL_FBDEV_PATCH)
+SDLIMAGE_PATCH := patches/$(SDLIMAGE)/static-codec-dependencies.patch
+LIBRARY_PATCHES := $(ZMQ_PATCHES) $(HARFBUZZ_PATCHES) $(READLINE_PATCHES) $(SDL_FBDEV_PATCH) $(SDLIMAGE_PATCH)
 PACKAGE_CMAKE := $(sort $(wildcard cmake/*.cmake cmake/imgui/*))
 
 SDL_X11_FLAGS := -DSDL_X11=OFF
@@ -501,7 +502,11 @@ $(SDL_OUTPUTS) &: $(B)/$(SDL)/.fbdev-patched $(SDL_X11_INPUTS) $(ALSA_OUTPUTS)
 	mkdir -p "$(T)/share/licenses/SDL3"
 	cp "$(B)/$(SDL)/LICENSE.txt" "$(T)/share/licenses/SDL3/"
 
-$(SDLIMAGE_OUTPUTS) &: $(B)/$(SDLIMAGE)/.extracted $(SDL_OUTPUTS) $(TIFF_OUTPUTS) $(WEBP_OUTPUTS)
+$(B)/$(SDLIMAGE)/.patched: $(B)/$(SDLIMAGE)/.extracted $(SDLIMAGE_PATCH)
+	patch --fuzz=0 -d "$(B)/$(SDLIMAGE)" -p1 < "$(SDLIMAGE_PATCH)"
+	touch "$@"
+
+$(SDLIMAGE_OUTPUTS) &: $(B)/$(SDLIMAGE)/.patched $(SDL_OUTPUTS) $(TIFF_OUTPUTS) $(WEBP_OUTPUTS)
 	$(CMAKE_CONFIGURE) -S "$(B)/$(SDLIMAGE)" -B "$(B)/$(SDLIMAGE)/build" $(CMAKE_FLAGS) \
 		-DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_LIBDIR=lib -DCMAKE_POSITION_INDEPENDENT_CODE=ON -DBUILD_SHARED_LIBS=OFF \
 		-DSDLIMAGE_VENDORED=OFF -DSDLIMAGE_DEPS_SHARED=OFF -DSDLIMAGE_RELOCATABLE=ON \

@@ -250,7 +250,7 @@ class LibraryBuilds(Workspace):
         recipe += '\n$(B)/$(ZMQ)/.patched:\n\t@touch "$@"\n'
         recipe += '\n$(B)/$(HARFBUZZ)/.patched:\n\t@touch "$@"\n'
         recipe += '\n$(B)/$(READLINE)/.patched:\n\t@touch "$@"\n'
-        recipe += '\n$(B)/$(SDL)/.fbdev-patched:\n\t@touch "$@"\n'
+        recipe += '\n$(B)/$(SDL)/.fbdev-patched $(B)/$(SDLIMAGE)/.patched:\n\t@touch "$@"\n'
         recipe += '\n$(B)/$(LUNASVG)/.patched $(B)/$(FFMPEG)/.patched:\n\t@touch "$@"\n'
         recipe += '\n$(B)/$(SAMPLERATE)/.patched $(B)/$(PIPEWIRE)/.patched $(B)/$(FREI0R)/.patched:\n\t@touch "$@"\n'
         recipe += '\n$(B)/$(MOZJS)/.patched:\n\t@touch "$@"\n'
