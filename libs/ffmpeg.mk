@@ -1,6 +1,7 @@
 FFMPEG ?= ffmpeg-9.1
 DAV1D ?= dav1d-1.5.5
 VPX ?= libvpx-1.17.0
+OPUS ?= opus-1.6.1
 JXL ?= libjxl-0.13.0
 HWY ?= highway-1.4.0
 BROTLI ?= brotli-1.2.1
@@ -15,14 +16,16 @@ FFMPEG_SVG_SOURCES := $(sort $(wildcard ffmpeg-lunasvg/*))
 LIBRARY_PATCHES += $(FFMPEG_PATCHES)
 MEDIA_INPUTS += $(FFMPEG_SVG_SOURCES)
 
-FFMPEG_PACKAGES := $(FFMPEG) $(DAV1D) $(VPX) $(JXL) $(HWY) $(BROTLI) $(LCMS2) $(ASS) $(ZIMG) $(BZIP2) $(XZ)
+FFMPEG_PACKAGES := $(FFMPEG) $(DAV1D) $(VPX) $(OPUS) $(JXL) $(HWY) $(BROTLI) $(LCMS2) $(ASS) $(ZIMG) $(BZIP2) $(XZ)
 FFMPEG_ARCHIVES := $(addsuffix .tar.xz,$(FFMPEG) $(DAV1D) $(ASS) $(XZ)) \
-	$(addsuffix .tar.gz,$(VPX) $(JXL) $(HWY) $(BROTLI) $(LCMS2) $(ZIMG) $(BZIP2))
+	$(addsuffix .tar.gz,$(VPX) $(OPUS) $(JXL) $(HWY) $(BROTLI) $(LCMS2) $(ZIMG) $(BZIP2))
 PACKAGES += $(FFMPEG_PACKAGES)
 ARCHIVES += $(FFMPEG_ARCHIVES)
 
 DAV1D_OUTPUTS := $(T)/lib/libdav1d.a $(T)/include/dav1d/dav1d.h $(T)/lib/pkgconfig/dav1d.pc
 VPX_OUTPUTS := $(T)/lib/libvpx.a $(T)/include/vpx/vpx_decoder.h $(T)/lib/pkgconfig/vpx.pc
+OPUS_OUTPUTS := $(T)/lib/libopus.a $(T)/lib/pkgconfig/opus.pc \
+	$(T)/include/opus/opus.h $(T)/include/opus/opus_multistream.h $(T)/share/licenses/opus/COPYING
 HWY_OUTPUTS := $(T)/lib/libhwy.a $(T)/include/hwy/highway.h $(T)/lib/pkgconfig/libhwy.pc \
 	$(T)/lib/cmake/hwy/hwy-config.cmake
 BROTLI_OUTPUTS := $(addprefix $(T)/lib/libbrotli,$(addsuffix .a,common dec enc)) \
@@ -40,7 +43,7 @@ FFMPEG_OUTPUTS := $(T)/bin/ffmpeg $(T)/bin/ffprobe \
 	$(addprefix $(T)/lib/pkgconfig/lib,$(addsuffix .pc,$(FFMPEG_LIBS))) \
 	$(foreach lib,$(FFMPEG_LIBS),$(T)/include/lib$(lib)/$(lib).h) \
 	$(T)/share/licenses/ffmpeg/COPYING.LGPLv2.1
-OUTPUTS += $(DAV1D_OUTPUTS) $(VPX_OUTPUTS) $(HWY_OUTPUTS) $(BROTLI_OUTPUTS) $(LCMS2_OUTPUTS) \
+OUTPUTS += $(DAV1D_OUTPUTS) $(VPX_OUTPUTS) $(OPUS_OUTPUTS) $(HWY_OUTPUTS) $(BROTLI_OUTPUTS) $(LCMS2_OUTPUTS) \
 	$(JXL_OUTPUTS) $(ASS_OUTPUTS) $(ZIMG_OUTPUTS) $(BZIP2_OUTPUTS) $(XZ_OUTPUTS) $(FFMPEG_OUTPUTS)
 
 # Highway, zimg and libjxl use the ordinary -O2 policy. GCC 16.2 crashes
@@ -80,11 +83,19 @@ $(VPX_OUTPUTS) &: $(B)/$(VPX)/.extracted
 		--enable-static --disable-shared --enable-pic --extra-cflags="$(UPSTREAM_CFLAGS)" \
 		$(if $(USER_CXXFLAGS),--extra-cxxflags="$(CXXFLAGS)") \
 		--disable-examples --disable-tools --disable-docs --disable-unit-tests \
-		--disable-vp8-encoder --disable-vp9-encoder
+		--disable-vp8-encoder --enable-vp9-encoder
 	$(CACHE_ENV) env -u MAKEFLAGS -u TOOLCHAIN $(MAKE) -C "$(B)/$(VPX)" -j$(JOBS)
 	$(CACHE_ENV) env -u MAKEFLAGS -u TOOLCHAIN $(MAKE) -C "$(B)/$(VPX)" install
 	install -dm755 "$(T)/share/licenses/libvpx"
 	install -m644 "$(B)/$(VPX)"/LICENSE "$(B)/$(VPX)"/PATENTS "$(T)/share/licenses/libvpx/"
+
+$(OPUS_OUTPUTS) &: $(B)/$(OPUS)/.extracted
+	cd "$(B)/$(OPUS)" && $(AUTOCONF_ENV) ./configure --prefix="$(T)" --libdir="$(T)/lib" \
+		--build=x86_64-linux-musl --host=$(ARCH) --enable-static --disable-shared --with-pic \
+		--disable-doc --disable-extra-programs
+	$(CACHE_ENV) $(MAKE) -C "$(B)/$(OPUS)" -j$(JOBS)
+	$(CACHE_ENV) $(MAKE) -C "$(B)/$(OPUS)" install
+	install -Dm644 "$(B)/$(OPUS)/COPYING" "$(T)/share/licenses/opus/COPYING"
 
 $(HWY_OUTPUTS) &: $(B)/$(HWY)/.extracted
 	$(CMAKE_CONFIGURE) -S "$(B)/$(HWY)" -B "$(B)/$(HWY)/build" $(FFMPEG_CMAKE_FLAGS) \
@@ -163,7 +174,7 @@ $(B)/$(FFMPEG)/.patched: $(B)/$(FFMPEG)/.extracted $(FFMPEG_PATCHES) $(FFMPEG_SV
 	touch "$@"
 
 # FFmpeg selects architecture-specific objects using its configured ARCH.
-$(FFMPEG_OUTPUTS) &: $(B)/$(FFMPEG)/.patched $(DAV1D_OUTPUTS) $(VPX_OUTPUTS) $(JXL_OUTPUTS) \
+$(FFMPEG_OUTPUTS) &: $(B)/$(FFMPEG)/.patched $(DAV1D_OUTPUTS) $(VPX_OUTPUTS) $(OPUS_OUTPUTS) $(JXL_OUTPUTS) \
 	$(ASS_OUTPUTS) $(ZIMG_OUTPUTS) $(BZIP2_OUTPUTS) $(XZ_OUTPUTS) $(LUNASVG_OUTPUTS) $(GNUTLS_OUTPUTS) \
 	$(FREETYPE_OUTPUTS) $(HARFBUZZ_OUTPUTS) $(FONTCONFIG_OUTPUTS) $(FRIBIDI_OUTPUTS) $(LIBXML2_OUTPUTS) $(T)/lib/libz.a
 	cd "$(B)/$(FFMPEG)" && $(CACHE_ENV) ./configure --prefix="$(T)" --libdir="$(T)/lib" \
@@ -177,8 +188,8 @@ $(FFMPEG_OUTPUTS) &: $(B)/$(FFMPEG)/.patched $(DAV1D_OUTPUTS) $(VPX_OUTPUTS) $(J
 		--extra-ldflags="$(LDFLAGS) -L$(T)/lib" --extra-libs="-lstdc++ -lm" \
 		--enable-pic --enable-static --disable-shared --disable-autodetect --enable-pthreads \
 		--disable-ffplay --disable-devices --disable-debug --disable-doc --disable-encoders \
-		--enable-encoder=rawvideo,wrapped_avframe,pcm_s16le,pcm_f32le,png \
-		--enable-libdav1d --enable-libvpx --enable-libjxl --enable-lunasvg --enable-libass \
+		--enable-encoder=rawvideo,wrapped_avframe,pcm_s16le,pcm_f32le,png,ffv1,libvpx_vp9,libopus \
+		--enable-libdav1d --enable-libvpx --enable-libopus --enable-libjxl --enable-lunasvg --enable-libass \
 		--enable-libfreetype --enable-libharfbuzz --enable-libfontconfig --enable-libfribidi \
 		--enable-libzimg --enable-gnutls --enable-libxml2 --enable-iconv --enable-zlib \
 		--enable-bzlib --enable-lzma

@@ -44,6 +44,7 @@ file-5.48.tar.gz https://www.astron.com/pub/file/file-5.48.tar.gz https://distfi
 ffmpeg-9.1.tar.xz https://ffmpeg.org/releases/ffmpeg-9.1.tar.xz https://distfiles.alpinelinux.org/distfiles/edge/ffmpeg-9.1.tar.xz https://distfiles.gentoo.org/distfiles/ca/ffmpeg-9.1.tar.xz https://www.ffmpeg.org/releases/ffmpeg-9.1.tar.xz
 dav1d-1.5.5.tar.xz https://download.videolan.org/pub/videolan/dav1d/1.5.5/dav1d-1.5.5.tar.xz https://ftp.fau.de/videolan/dav1d/1.5.5/dav1d-1.5.5.tar.xz
 libvpx-1.17.0.tar.gz https://github.com/webmproject/libvpx/archive/refs/tags/v1.17.0.tar.gz https://codeload.github.com/webmproject/libvpx/tar.gz/refs/tags/v1.17.0
+opus-1.6.1.tar.gz https://downloads.xiph.org/releases/opus/opus-1.6.1.tar.gz
 libjxl-0.13.0.tar.gz https://github.com/libjxl/libjxl/archive/refs/tags/v0.13.0.tar.gz https://codeload.github.com/libjxl/libjxl/tar.gz/refs/tags/v0.13.0 https://distfiles.gentoo.org/distfiles/7c/libjxl-0.13.0.tar.gz
 highway-1.4.0.tar.gz https://github.com/google/highway/releases/download/1.4.0/highway-1.4.0.tar.gz https://distfiles.macports.org/highway/highway-1.4.0.tar.gz
 brotli-1.2.1.tar.gz https://github.com/google/brotli/archive/refs/tags/v1.2.1.tar.gz https://codeload.github.com/google/brotli/tar.gz/refs/tags/v1.2.1 https://distfiles.alpinelinux.org/distfiles/edge/brotli-1.2.1.tar.gz https://distfiles.alpinelinux.org/distfiles/v3.24/brotli-1.2.1.tar.gz https://distfiles.gentoo.org/distfiles/ae/brotli-1.2.1.tar.gz
