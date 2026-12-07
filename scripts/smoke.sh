@@ -60,10 +60,6 @@ cmake -S tests/media -B "$build/media" \
     -DCMAKE_TOOLCHAIN_FILE="$PWD/settings.cmake" -DARCH="$arch" \
     -DTOOLCHAIN_PREFIX="$compiler" -DTARGET_PREFIX="$target" -DCCACHE=OFF -DFORCE_STATIC=ON
 cmake --build "$build/media" --parallel 2
-mozjs_binaries=()
-if [[ $arch == x86_64-linux-musl ]]; then
-    mozjs_binaries=("$build/media/mozjs")
-fi
 for binary in "$build/toolchain" "$build/static-pie" "$build/static-and-pie" \
     "$build/c" "$build/cpp" "$build/uuid/uuid-smoke" "$build/magic/magic-smoke" \
     "$build/dependencies/dependencies" "$build/dependencies/pkgconfig" \
@@ -72,7 +68,7 @@ for binary in "$build/toolchain" "$build/static-pie" "$build/static-and-pie" \
     "$build/imgui/imgui" "$build/imgui/imgui-pkgconfig" \
     "$build/readline/readline" "$build/readline/history" "$build/glib/glib-smoke" \
     "$build/media/svg" "$build/media/svg-pkgconfig" "$build/media/execinfo" "$build/media/alsa" "$build/media/ffmpeg-api" "$build/media/freej-sdk" \
-    "$target/bin/ffmpeg" "$target/bin/ffprobe" "$target/bin/ccache" "${mozjs_binaries[@]}"; do
+    "$target/bin/ffmpeg" "$target/bin/ffprobe" "$target/bin/ccache"; do
     headers=$("$readelf" -h -l -d "$binary")
     if ! grep -q "$machine" <<< "$headers"; then
         echo "Unexpected ELF machine for $arch: $binary" >&2

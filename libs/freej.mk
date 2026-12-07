@@ -11,8 +11,6 @@ TIFF ?= tiff-4.7.1
 WEBP ?= libwebp-1.6.0
 PIPEWIRE ?= pipewire-1.4.2
 FREI0R ?= frei0r-8bd7873af265493b69b39f5274851bfca59ebefd
-MOZJS ?= firefox-161.0.1.source
-MOZJS_JOBS ?= 3
 
 PACKAGES += $(SLANG) $(FFTW) $(SAMPLERATE) $(LIBLO) $(OGG) $(VORBIS) $(THEORA) $(SHOUT) \
 	$(SPEEX) $(TIFF) $(WEBP) $(PIPEWIRE) $(FREI0R)
@@ -45,34 +43,9 @@ PIPEWIRE_OUTPUTS := $(T)/lib/libpipewire-0.3.a $(T)/lib/pkgconfig/libpipewire-0.
 	$(T)/lib/pkgconfig/libspa-0.2.pc $(T)/include/pipewire-0.3/pipewire/pipewire.h \
 	$(T)/include/spa-0.2/spa/support/plugin.h $(T)/share/pipewire/client.conf
 FREI0R_OUTPUTS := $(T)/lib/libfrei0r-bundle-static.a $(T)/include/frei0r.h $(T)/include/frei0r/bundle.h
-MOZJS_OUTPUTS := $(T)/lib/libmozjs-161.a $(T)/lib/pkgconfig/mozjs-161.pc $(T)/include/mozjs-161/jsapi.h
 OUTPUTS += $(SLANG_OUTPUTS) $(FFTW_OUTPUTS) $(SAMPLERATE_OUTPUTS) $(LIBLO_OUTPUTS) \
 	$(OGG_OUTPUTS) $(VORBIS_OUTPUTS) $(THEORA_OUTPUTS) $(SHOUT_OUTPUTS) $(SPEEX_OUTPUTS) \
 	$(TIFF_OUTPUTS) $(WEBP_OUTPUTS) $(PIPEWIRE_OUTPUTS) $(FREI0R_OUTPUTS)
-
-ifeq ($(ARCH),x86_64-linux-musl)
-PACKAGES += $(MOZJS)
-ARCHIVES += $(MOZJS).tar.xz
-OUTPUTS += $(MOZJS_OUTPUTS)
-LIBRARY_PATCHES += $(sort $(wildcard patches/$(MOZJS)/*.patch))
-MEDIA_INPUTS += $(R)/scripts/build-mozjs.sh
-
-$(B)/$(MOZJS)/.extracted: $(SOURCE_CACHE)/$(MOZJS).tar.xz $(B)/config | fetch
-	rm -rf "$(B)/$(MOZJS)"
-	mkdir -p "$(B)/$(MOZJS)"
-	tar -xf "$<" -C "$(B)/$(MOZJS)" --strip-components=1 \
-		--exclude='*/testing/web-platform/tests' --exclude='*/js/src/tests/test262'
-	touch "$@"
-
-$(B)/$(MOZJS)/.patched: $(B)/$(MOZJS)/.extracted $(sort $(wildcard patches/$(MOZJS)/*.patch))
-	@set -e; for source_patch in $(sort $(wildcard patches/$(MOZJS)/*.patch)); do \
-		patch --fuzz=0 -d "$(B)/$(MOZJS)" -p1 < "$$source_patch"; \
-	done
-	touch "$@"
-
-$(MOZJS_OUTPUTS) &: $(B)/$(MOZJS)/.patched $(T)/lib/libz.a
-	$(CACHE_ENV) bash "$(R)/scripts/build-mozjs.sh" "$(B)/$(MOZJS)" "$(T)" "$(TOOLCHAIN)" "$(MOZJS_JOBS)"
-endif
 
 define build-freej-autotools
 cd "$(B)/$(1)" && $(AUTOCONF_ENV) CFLAGS="$(CFLAGS) -fPIC" \
