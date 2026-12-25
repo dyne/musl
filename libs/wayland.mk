@@ -49,8 +49,10 @@ $(WAYLAND_OUTPUTS) &: $(WAYLAND_HOST)/lib/pkgconfig/wayland-scanner.pc $(WAYLAND
 	install -Dm644 "$(WAYLAND_DIR)/protocol/wayland.xml" "$(T)/share/wayland/wayland.xml"
 	install -Dm644 "$(WAYLAND_DIR)/COPYING" "$(T)/share/licenses/$(WAYLAND)/COPYING"
 
-$(WAYLAND_PROTOCOL_OUTPUTS) &: $(B)/$(WAYLAND_PROTOCOLS)/.extracted
-	env -u PKG_CONFIG_LIBDIR meson setup "$(B)/$(WAYLAND_PROTOCOLS)/build" "$(B)/$(WAYLAND_PROTOCOLS)" \
+# Meson generates protocol headers with a build-host scanner even with tests disabled.
+$(WAYLAND_PROTOCOL_OUTPUTS) &: $(B)/$(WAYLAND_PROTOCOLS)/.extracted \
+	$(WAYLAND_HOST)/lib/pkgconfig/wayland-scanner.pc $(WAYLAND_HOST)/bin/wayland-scanner
+	env PKG_CONFIG_LIBDIR="$(WAYLAND_HOST)/lib/pkgconfig" meson setup "$(B)/$(WAYLAND_PROTOCOLS)/build" "$(B)/$(WAYLAND_PROTOCOLS)" \
 		--prefix "$(T)" --libdir lib --wrap-mode nodownload -Dtests=false -Dpkgconfig.relocatable=true --reconfigure
 	meson install -C "$(B)/$(WAYLAND_PROTOCOLS)/build"
 	# The protocol data template sets prefix directly instead of using Meson's generator.
