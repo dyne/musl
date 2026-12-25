@@ -748,6 +748,16 @@ class Preparation(Workspace):
         self.assertIn(self.arch + "/bin/readelf", (self.work / "host-stripped").read_text())
         self.assertNotIn(self.arch + "/bin/readelf", (self.work / "stripped").read_text())
 
+    def test_wayland_scanner_in_target_prefix_uses_host_strip(self):
+        directory = self.target / "bin"
+        directory.mkdir()
+        shutil.copy(self.compiler / "bin/compiler", directory / "wayland-scanner")
+        self.ok(run("bash", str(ROOT / "prepare.sh"), self.arch, cwd=self.work, env=self.env))
+        scanner_path = self.arch + "/bin/wayland-scanner"
+        self.assertIn(scanner_path, (self.work / "host-stripped").read_text())
+        self.assertNotIn(scanner_path, (self.work / "stripped").read_text())
+        self.assertIn("a file with spaces", (self.work / "stripped").read_text())
+
     def test_invalid_target_is_rejected(self):
         self.assertNotEqual(run("bash", str(ROOT / "prepare.sh"), "../escape",
                                 cwd=self.work, env=self.env).returncode, 0)
