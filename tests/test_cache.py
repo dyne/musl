@@ -212,7 +212,7 @@ class WorkflowCache(Workspace):
 
         shutil.copytree(ROOT / "gcc-musl/hashes", self.work / "gcc-musl/hashes")
         for name in ("gcc-musl/Makefile", "libs/GNUmakefile", "libs/media.mk", "libs/ffmpeg.mk", "libs/freej.mk",
-                     "libs/x11.mk", "scripts/source-manifest.py", "sources.urls", "sources.sha256"):
+                     "libs/x11.mk", "libs/wayland.mk", "scripts/source-manifest.py", "sources.urls", "sources.sha256"):
             (self.work / name).parent.mkdir(parents=True, exist_ok=True)
             shutil.copyfile(ROOT / name, self.work / name)
 
@@ -225,8 +225,10 @@ class WorkflowCache(Workspace):
         with (self.work / "libs/GNUmakefile").open("a") as recipe:
             recipe.write("\nTARGET_OPT_FLAGS := -O1\n")
         self.assertEqual(manifest("static-x11"), default)
-        self.assertIn(b"libX11-", default)
-        self.assertNotIn(b"libX11-", manifest("headless"))
+        headless = manifest("headless")
+        for package in (b"libX11-", b"wayland-1.", b"wayland-protocols-"):
+            self.assertIn(package, default)
+            self.assertNotIn(package, headless)
 
     def test_pr_reruns_reuse_one_seed_per_target_and_release_caches_keep_rolling(self):
         job = self.jobs["gcc-musl-build"]

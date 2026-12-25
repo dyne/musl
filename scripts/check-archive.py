@@ -108,6 +108,17 @@ def check(arch, archive, profile="static-x11"):
     patterns = [target + "/lib/cmake/Boost-*/BoostConfig.cmake",
                 target + "/lib/cmake/boost_headers-*/boost_headers-config.cmake"]
     if profile == "static-x11":
+        required.update(f"{target}/lib/libwayland-{component}.a"
+                        for component in ("client", "cursor", "egl", "server"))
+        required.update(f"{target}/lib/pkgconfig/wayland-{component}.pc"
+                        for component in ("client", "cursor", "egl", "server", "scanner"))
+        required.update(f"{target}/{path}" for path in (
+            "bin/wayland-scanner", "include/wayland-client.h", "share/wayland/wayland.xml",
+            "share/pkgconfig/wayland-protocols.pc",
+            "share/wayland-protocols/stable/xdg-shell/xdg-shell.xml",
+        ))
+        patterns.extend(f"{target}/share/licenses/{prefix}-*/COPYING"
+                        for prefix in ("wayland", "wayland-protocols"))
         required.add(x11_config)
         required.update(f"{target}/lib/lib{name}.a" for name in X11_LIBRARIES)
         required.update(f"{target}/lib/pkgconfig/{name}.pc" for name in X11_LIBRARIES.values())

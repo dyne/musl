@@ -186,7 +186,7 @@ jobs:
         run: |
           tar -cJf "dyne-gcc-musl-${OUTPUT_SUFFIX}.tar.xz" dyne
           python3 scripts/check-archive.py "$ARCH" "dyne-gcc-musl-${OUTPUT_SUFFIX}.tar.xz"
-      - name: Verify relocated static X11 consumers
+      - name: Verify relocated static X11 and Wayland consumers
         shell: bash
         run: |
           set -euo pipefail
@@ -199,6 +199,7 @@ jobs:
           tar -xf "dyne-gcc-musl-${OUTPUT_SUFFIX}.tar.xz" -C "$candidate"
           mv "$candidate/dyne" "$candidate/relocated-sdk"
           bash scripts/smoke-sdl-x11.sh "$ARCH" "$candidate/relocated-sdk" 2>&1 | tee test-results/sdl-x11.log
+          bash scripts/smoke-wayland.sh "$ARCH" "$candidate/relocated-sdk" 2>&1 | tee test-results/wayland.log
       - uses: actions/upload-artifact@v6
         with:
           name: release-${{ env.OUTPUT_SUFFIX }}
