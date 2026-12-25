@@ -136,6 +136,26 @@ also runs both programs under Xvfb, reads back a presented pixel from the X11
 window and checks keyboard input. Run the same checks against an extracted SDK
 with `bash scripts/smoke-sdl-x11.sh <target-tuple> <path-to-dyne>`.
 
+### XLibre and Wayland
+
+Use SDL's X11 driver on an XLibre display. The SDK supplies the standard
+static X11 protocol libraries. XLibre runs on the target machine as the display
+server. To test against an isolated, authenticated XLibre display, pass its
+display name in `DYNE_TEST_X11_DISPLAY` and provide the matching `XAUTHORITY`
+when running `scripts/smoke-sdl-x11.sh`.
+
+The standard archive also includes static Wayland 1.24.0 client, cursor,
+EGL window and server libraries, built with the same target compiler and
+libffi. It includes Wayland Protocols 1.45 XML and a statically linked
+x86-64 build-host scanner. The scanner, static pkg-config metadata and
+protocol data relocate with the SDK. Run `scripts/smoke-wayland.sh` with
+the target tuple and SDK directory to generate an xdg-shell header, link
+a static PIE consumer and test the client on a local socket.
+
+SDL's display drivers remain X11, framebuffer, offscreen and dummy.
+Applications can link the Wayland client packages independently. A visible
+Wayland application requires a running compositor.
+
 Preserve the installed license notices for SDL, SDL_image's bundled codecs,
 SDL_ttf, FreeType and HarfBuzz when packaging. The upstream sources and current
 release notes are [SDL](https://github.com/libsdl-org/SDL/releases/tag/release-3.4.20),

@@ -159,6 +159,11 @@ archive supports offscreen rendering, explicit `SDL_VIDEO_DRIVER=fbdev` for
 `/dev/fb0`, and X11 windows and input through bundled static X.Org libraries.
 X11 locale data lives in `share/X11/locale`. Local builds can use
 `SDL_PROFILE=headless` to omit X11.
+The standard profile also builds Wayland client, cursor, EGL window and server
+archives against target libffi. `libs/wayland.mk` installs the protocol data and
+the separately compiled x86-64 host scanner. SDL's graphical window driver
+uses X11 and can connect to XLibre. See `docs/sdl3.md` for the display test
+and relocated Wayland consumer checks.
 Image codecs are built in;
 FreeType uses target zlib but disables its reverse HarfBuzz dependency.
 HarfBuzz's FreeType/zlib CMake closure is patched and restored by

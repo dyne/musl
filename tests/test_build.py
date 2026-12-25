@@ -161,7 +161,7 @@ class Downloads(Workspace):
         for directory, filename in [("gcc-musl", "Makefile"), ("libs", "GNUmakefile")]:
             (self.work / directory).mkdir()
             shutil.copy(ROOT / directory / filename, self.work / directory / filename)
-        for makefile in ["media.mk", "ffmpeg.mk", "freej.mk", "x11.mk"]:
+        for makefile in ["media.mk", "ffmpeg.mk", "freej.mk", "x11.mk", "wayland.mk"]:
             shutil.copy(ROOT / "libs" / makefile, self.work / "libs")
         shutil.copytree(ROOT / "gcc-musl/hashes", self.work / "gcc-musl/hashes")
         shutil.copytree(ROOT / "scripts", self.work / "scripts")
@@ -178,7 +178,8 @@ class Downloads(Workspace):
         self.ok(run("make", "-C", "libs", "fetch", "SDL_PROFILE=headless", cwd=self.work))
         x11_names = [name for name, url in pins.items() if url.startswith("https://xorg.freedesktop.org/")]
         self.assertTrue(x11_names)
-        self.assertTrue(all("/upstream/" + name not in self.requests for name in x11_names))
+        desktop_names = x11_names + [name for name in names if name.startswith("wayland-")]
+        self.assertTrue(all("/upstream/" + name not in self.requests for name in desktop_names))
         fetches = [("-C", "gcc-musl", "fetch-sources")]
         fetches += [("-C", "libs", "fetch", "ARCH=" + arch)
                     for arch in ("x86_64-linux-musl", "arm-linux-musleabihf", "riscv64-linux-musl", "aarch64-linux-musl")]

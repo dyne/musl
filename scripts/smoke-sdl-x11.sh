@@ -39,7 +39,12 @@ for consumer in sdl-x11 sdl-x11-pkgconfig; do
 done
 
 if [[ $arch == x86_64-linux-musl && $(uname -m) == x86_64 ]]; then
-    SDL_VIDEO_DRIVER=x11 LC_ALL=C.UTF-8 XLOCALEDIR="$locale_dir" \
+    export SDL_VIDEO_DRIVER=x11 LC_ALL=C.UTF-8 XLOCALEDIR="$locale_dir"
+    if [[ -n ${DYNE_TEST_X11_DISPLAY:-} ]]; then
+        # The caller supplies an isolated server and authenticates via XAUTHORITY.
+        DISPLAY="$DYNE_TEST_X11_DISPLAY" ctest --test-dir "$build" --output-on-failure
+    else
         xvfb-run -a -s '-screen 0 640x480x24 -nolisten tcp' \
-        ctest --test-dir "$build" --output-on-failure
+            ctest --test-dir "$build" --output-on-failure
+    fi
 fi

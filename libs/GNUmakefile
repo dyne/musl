@@ -164,6 +164,7 @@ include ffmpeg.mk
 include freej.mk
 ifeq ($(SDL_PROFILE),static-x11)
 include x11.mk
+include wayland.mk
 endif
 
 .PHONY: all fetch print-source-keys build clean FORCE
@@ -181,7 +182,7 @@ build: $(OUTPUTS)
 $(B)/config: FORCE
 	@mkdir -p "$(B)"
 	@set -e; { $(foreach key,ARCH T TOOLCHAIN CC CXX AR RANLIB TARGET_CPU_FLAGS TARGET_OPT_FLAGS CFLAGS CXXFLAGS LDFLAGS BUILD_CC BUILD_CFLAGS UPSTREAM_CFLAGS UPSTREAM_CXXFLAGS MESON_OPTIMIZATION GMP_CPU_CONFIG FFMPEG_OPTFLAGS DAV1D_OPTFLAGS AARCH64_JXL_OPT_FLAGS JXL_CFLAGS JXL_CXXFLAGS PACKAGES ARCHIVES CCACHE_LAUNCHER SDL_PROFILE,printf '%s\n' '$(key)=$($(key))';) \
-		sha256sum GNUmakefile media.mk ffmpeg.mk freej.mk $(X11_RECIPE_INPUTS) "$(R)/settings.cmake" "$(CHECKSUMS)" "$(TOOLCHAIN)/bin/$(ARCH)-gcc"; \
+		sha256sum GNUmakefile media.mk ffmpeg.mk freej.mk $(X11_RECIPE_INPUTS) $(WAYLAND_RECIPE_INPUTS) "$(R)/settings.cmake" "$(CHECKSUMS)" "$(TOOLCHAIN)/bin/$(ARCH)-gcc"; \
 		$(foreach input,$(LIBRARY_PATCHES) $(SDL_FBDEV_SOURCE) $(PACKAGE_CMAKE) $(MEDIA_INPUTS),sha256sum "$(input)";) \
 		if test "$(TOOLCHAIN)" = "$(R)/dyne/gcc-musl" && test -f "$(R)/build/toolchain/$(ARCH)/config"; then \
 			sha256sum "$(R)/build/toolchain/$(ARCH)/config"; \
