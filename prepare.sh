@@ -42,7 +42,10 @@ strip_tree() {
                 fi
                 # GCC also installs host binutils under <target>/bin, and may
                 # install host ELF plugins alongside target runtime archives.
-                if [[ $kind == compiler && $description == *x86-64* ]]; then
+                # The bundled Wayland scanner runs on the x86-64 build host,
+                # even though its pkg-config file locates it in the target prefix.
+                if [[ $description == *x86-64* ]] &&
+                   [[ $kind == compiler || $path == "$target/bin/wayland-scanner" ]]; then
                     stripper=$host_strip
                 fi
                 "$stripper" -g -- "$path"
